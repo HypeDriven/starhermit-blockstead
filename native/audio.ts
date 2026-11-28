@@ -39,13 +39,6 @@ export function loadSfx(): void {
   for (const name of SAMPLES) {
     loadClip(`sfx/${name}.opus`).then((c) => { clips.set(name, c); }, (e: unknown) => console.warn(`sfx ${name}: ${String(e)}`));
   }
-  const failed = (what: string) => (e: unknown): void => console.warn(`${what}: ${String(e)}`);
-  renderWind(300, 0x51ed).then((c) => { calmClip = c; }, failed("wind"));
-  renderWind(700, 0x2a7b).then((c) => { stormClip = c; }, failed("wind"));
-  Promise.all(CHORDS.map(renderChord)).then((c) => { chords = c; }, failed("pad"));
-  Promise.all([0, 1, 2].map((i) => renderChirp(1800 + i * 500, 2 + i))).then((clips) => {
-    chirps = new SoundBank({ clips, bus: "effects", gain: LEVEL.ambience, pitch: 1.2, pitchJitter: 0.25 });
-  }, failed("chirps"));
 }
 export function setOnCaption(cb: (event: string) => void): void { onCaption = cb; }
 export function setAvRng(rng: RngStream): void { avRng = rng; }
@@ -150,7 +143,23 @@ export function setWeather(w: Weather): void {
 /** Each frame once the mixer runs and the clips are rendered: the
  * pad's next chord every 5.6 s and a bird phrase every 3–10 s of mixer
  * time in fair weather. */
+let __bedsStarted = false;
+function startBeds(): void {
+  if (__bedsStarted) return;
+  __bedsStarted = true;
+  void (async () => {
+    const failed = (what: string) => (e: unknown): void => console.warn(`${what}: ${String(e)}`);
+    renderWind(300, 0x51ed).then((c) => { calmClip = c; }, failed("wind"));
+    renderWind(700, 0x2a7b).then((c) => { stormClip = c; }, failed("wind"));
+    Promise.all(CHORDS.map(renderChord)).then((c) => { chords = c; }, failed("pad"));
+    Promise.all([0, 1, 2].map((i) => renderChirp(1800 + i * 500, 2 + i))).then((made) => {
+      chirps = new SoundBank({ clips: made, bus: "effects", gain: LEVEL.ambience, pitch: 1.2, pitchJitter: 0.25 });
+    }, failed("chirps"));
+  })();
+}
+
 export function update(): void {
+  startBeds();
   if (context.state !== "running" || !started) return; // starting the beds still waits for the mixer
   if (!calmClip || !stormClip || !chords.length || !chirps) return;
   try {
