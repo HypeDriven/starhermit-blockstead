@@ -12,7 +12,7 @@
     "metadataSource": "starhermit.txt",
     "createdAt": "2026-09-01T07:00:58.538095+00:00",
     "coverArtSource": "manifest",
-    "coverArtUpdatedAt": "2026-11-28T15:37:30.75184+00:00",
+    "coverArtUpdatedAt": "2026-12-01T18:50:02.413127+00:00",
     "submittedByUserId": "2712e04e-461b-4d23-81ae-e40b429128a8",
     "submittedByUsername": "starhermit",
     "hosting": {
@@ -22,9 +22,9 @@
       "pinnedCommitSha": null,
       "deployedCommitSha": null,
       "deployError": null,
-      "deployedAt": "2026-11-28T15:37:30.741908+00:00",
+      "deployedAt": "2026-12-01T18:50:01.216197+00:00",
       "externalLaunchUrl": null,
-      "engineVersion": "1.53.0",
+      "engineVersion": "1.55.0",
       "deployWarning": null
     },
     "description": "Gather timber and stone, build a voxel settlement, and complete construction goals before your moves run out.",
@@ -36,19 +36,19 @@
     "links": [],
     "isDisabled": false
   },
-  "publishedAt": "2026-11-28T15:37:31.043Z",
-  "sourceCommit": "8a535c6c0610a9582288145d0a04839d4daa61db",
-  "bytesReceived": 3173702,
-  "archiveSha256": "e6ab700cb5c2df6d9f8ddbba99538df85721b6d22aedc8a69eefdf0f8d9eae7c",
+  "publishedAt": "2026-12-01T18:50:02.568Z",
+  "sourceCommit": "91ee320829e8b7c6eb8fbb303c30862680379279",
+  "bytesReceived": 3173922,
+  "archiveSha256": "0729a109f6b1b5455192b5a692602dca114ff07bef640227da7c6e6d3701a40e",
   "indexSha256": "42cece16d0365869dfa1785efc1caf0ff03868dc2e0b8903ad472cc0cd838725",
   "result": {
     "clientPublished": true,
     "serverImageLoaded": false,
     "imageDigest": null,
-    "bytesReceived": 3173702,
+    "bytesReceived": 3173922,
     "mode": "replace",
     "filesRemoved": 0,
-    "engineVersion": "1.53.0",
+    "engineVersion": "1.55.0",
     "deployWarning": null
   },
   "liveVerification": {
