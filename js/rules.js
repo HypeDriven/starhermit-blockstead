@@ -10,15 +10,16 @@
  */
 (function (root, factory) {
   var RNG = (typeof module === 'object' && module.exports) ? require('./rng.js') : root.BSRNG;
-  var api = factory(RNG);
+  var Settlement = (typeof module === 'object' && module.exports) ? require('./settlement.js') : root.BSSettlement;
+  var api = factory(RNG, Settlement);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.BSRules = api;
-})(typeof self !== 'undefined' ? self : this, function (RNG) {
+})(typeof self !== 'undefined' ? self : this, function (RNG, Settlement) {
   'use strict';
 
   var STATE_VERSION = 1;
 
-  var PLACE_PT = { wood: 5, stone: 7, glass: 10, plant: 9, lamp: 14 };
+  var PLACE_PT = { wood: 5, stone: 7, glass: 10, plant: 9, lamp: 14, metal: 12, cap: 16 };
   var GOAL_PT = 150;         // per goal completed
   var WIN_PT = 250;          // flat win bonus
   var STOCK_PT = 3;          // per leftover resource at win
@@ -27,7 +28,7 @@
   var INV_CAP = 99;
 
   // Blocks nothing can be stacked upon (and which need a solid top below).
-  var TOPPERS = { lamp: true, plant: true };
+  var TOPPERS = { lamp: true, plant: true, cap: true };
   // Blocks that cannot sit on bare ground (need a supporting block below).
   var NEEDS_SUPPORT = { glass: true, lamp: true, plant: true };
 
@@ -52,6 +53,9 @@
     EMPTY: 'nothing-to-remove',
     NO_REMOVE: 'remove-disabled'
   };
+  Object.assign(INVALID, Settlement.reasons);
+
+  var settlementApi = { invalid: INVALID, cap: INV_CAP, checkPlace: checkPlace, checkGather: checkGather, place: placeInto, gather: gatherInto };
 
   // ---------- helpers ----------
 
@@ -130,6 +134,7 @@
     if (goal.kind === 'count') have = countType(state, goal.type);
     else if (goal.kind === 'height') have = maxBuiltHeight(state);
     else if (goal.kind === 'columns') have = columnsAtLeast(state, goal.h);
+    else if (state.settlement) have = Settlement.countFeatures(state, goal);
     return { have: Math.min(have, goal.n), need: goal.n, done: have >= goal.n };
   }
 
@@ -201,6 +206,7 @@
       terminal: null,
       events: []
     };
+    if (cfg.settlement) Settlement.init(state);
     return state;
   }
 
@@ -211,10 +217,15 @@
     if (!inBounds(state.cfg, x, y)) return INVALID.BAD_CELL;
     if (state.cfg.blocks.indexOf(block) < 0) return INVALID.BAD_BLOCK;
     if ((state.inv[block] || 0) <= 0) return INVALID.NO_STOCK;
+    if (state.settlement && Settlement.terrainBlocked(state, x, y)) return INVALID.TERRAIN;
     var st = stack(state, x, y);
     if (st.length >= state.cfg.plot.maxH) return INVALID.FULL;
     var top = st.length ? st[st.length - 1] : null;
-    if (top && TOPPERS[top]) return INVALID.TOPPER;
+    var decorativeTop = top === 'lamp' || top === 'plant';
+    var monumentPlot = state.settlement && state.cfg.blocks.includes('cap');
+    var decorating = monumentPlot && decorativeTop && top !== block && (block === 'lamp' || block === 'plant' || block === 'cap');
+    if (block === 'cap' && !decorating) return INVALID.NO_SUPPORT;
+    if (top && TOPPERS[top] && !decorating) return INVALID.TOPPER;
     if (NEEDS_SUPPORT[block] && (!top || top === 'rock')) return INVALID.NO_SUPPORT;
     return null;
   }
@@ -224,7 +235,7 @@
     if (state.cfg.mechanics && state.cfg.mechanics.remove === false) return INVALID.NO_REMOVE;
     if (!inBounds(state.cfg, x, y)) return INVALID.BAD_CELL;
     var st = stack(state, x, y);
-    if (!st.length) return INVALID.EMPTY;
+    if (!st.length) return state.settlement && Settlement.removable(state, x, y) ? null : INVALID.EMPTY;
     if (st[st.length - 1] === 'rock') return INVALID.ROCK;
     return null;
   }
@@ -233,6 +244,18 @@
     if (state.terminal) return INVALID.ENDED;
     if (!state.cfg.gather || !Object.keys(state.cfg.gather).length) return INVALID.BAD_CMD;
     return null;
+  }
+
+  function checkAction(state, cmd) {
+    if (!cmd || typeof cmd !== 'object') return INVALID.BAD_SHAPE;
+    if (state.terminal) return INVALID.ENDED;
+    if (cmd.type === 'gather') return checkGather(state);
+    if (cmd.type === 'place') return checkPlace(state, cmd.x, cmd.y, cmd.block);
+    if (cmd.type === 'remove') return checkRemove(state, cmd.x, cmd.y);
+    if (cmd.type === 'resign') return null;
+    if (!Settlement.tools.includes(cmd.type)) return INVALID.BAD_CMD;
+    if (!inBounds(state.cfg, cmd.x, cmd.y)) return INVALID.BAD_CELL;
+    return Settlement.check(state, cmd, settlementApi);
   }
 
   function canAnyPlace(state) {
@@ -267,6 +290,7 @@
         }
         if (checkRemove(state, x, y) === null) acts.push({ type: 'remove', x: x, y: y });
       }
+    if (state.settlement) Settlement.eachAction(state, settlementApi, function (cmd) { acts.push(cmd); return false; });
     return acts;
   }
 
@@ -301,7 +325,12 @@
     if (cmd.type === 'gather') return doGather(state, cmd);
     if (cmd.type === 'place') return doPlace(state, cmd);
     if (cmd.type === 'remove') return doRemove(state, cmd);
-    return { ok: false, reason: INVALID.BAD_CMD, state: state, events: [] };
+    var reason = checkAction(state, cmd);
+    if (reason) return { ok: false, reason: reason, state: state, events: [] };
+    var s = beginStep(state, cmd);
+    Settlement.use(s, cmd, settlementApi);
+    endStep(s);
+    return { ok: true, state: s, events: s.events };
   }
 
   function beginStep(state, cmd) {
@@ -319,6 +348,11 @@
     var reason = checkGather(state);
     if (reason) return { ok: false, reason: reason, state: state, events: [] };
     var s = beginStep(state, cmd);
+    gatherInto(s);
+    endStep(s);
+    return { ok: true, state: s, events: s.events };
+  }
+  function gatherInto(s) {
     var rng = RNG.create(s.rngState);
     var gains = {};
     for (var t in s.cfg.gather) {
@@ -332,25 +366,24 @@
     s.gathered++;
     s.events.push({ type: 'gather', gains: gains });
     s.rngState = rng.state;
-    endStep(s);
-    return { ok: true, state: s, events: s.events };
   }
 
   function doPlace(state, cmd) {
     var reason = checkPlace(state, cmd.x, cmd.y, cmd.block);
     if (reason) return { ok: false, reason: reason, state: state, events: [] };
     var s = beginStep(state, cmd);
-    s.inv[cmd.block]--;
-    stack(s, cmd.x, cmd.y).push(cmd.block);
-    s.placed++;
-    var pts = PLACE_PT[cmd.block] || 5;
-    s.score.place += pts;
-    s.events.push({
-      type: 'place', block: cmd.block, x: cmd.x, y: cmd.y,
-      h: stack(s, cmd.x, cmd.y).length, points: pts
-    });
+    placeInto(s, cmd.x, cmd.y, cmd.block);
     endStep(s);
     return { ok: true, state: s, events: s.events };
+  }
+  function placeInto(s, x, y, block) {
+    var st = stack(s, x, y);
+    s.inv[block]--;
+    st.push(block);
+    s.placed++;
+    var pts = PLACE_PT[block] || 5;
+    s.score.place += pts;
+    s.events.push({ type: 'place', block: block, x: x, y: y, h: st.length, points: pts });
   }
 
   function doRemove(state, cmd) {
@@ -358,16 +391,22 @@
     if (reason) return { ok: false, reason: reason, state: state, events: [] };
     var s = beginStep(state, cmd);
     var st = stack(s, cmd.x, cmd.y);
-    var block = st.pop();
+    if (st.length) {
+      var block = st.pop();
+      s.events.push({ type: 'remove', block: block, x: cmd.x, y: cmd.y, h: st.length });
+    } else {
+      var feature = Settlement.remove(s, cmd.x, cmd.y);
+      s.events.push({ type: 'remove', feature: feature, x: cmd.x, y: cmd.y, h: 0 });
+    }
     s.removed++;
     s.score.removePenalty += REMOVE_PENALTY;
-    s.events.push({ type: 'remove', block: block, x: cmd.x, y: cmd.y, h: st.length });
     endStep(s);
     return { ok: true, state: s, events: s.events };
   }
 
   // Goal evaluation + terminal resolution shared by all mutating commands.
   function endStep(s) {
+    if (s.settlement) Settlement.advance(s);
     // Goals (re-evaluated after every action; completion is monotonic —
     // a met goal stays met even if blocks are later removed).
     for (var i = 0; i < s.cfg.goals.length; i++) {
@@ -411,7 +450,8 @@
     // Proves the absence of soft locks — every non-terminal state has a
     // legal action (gather always remains available, but it cannot help a
     // sealed plot, so the round honestly ends instead of hanging).
-    if (!s.terminal && !canAnyPlace(s) && !canAnyRemove(s)) {
+    if (!s.terminal && !canAnyPlace(s) && !canAnyRemove(s) &&
+        !(s.settlement && Settlement.eachAction(s, settlementApi, function () { return true; }))) {
       s.terminal = { reason: TERMINAL.LANDLOCKED, won: false };
       s.events.push({ type: 'lose', reason: TERMINAL.LANDLOCKED });
     }
@@ -459,6 +499,10 @@
     for (var i = 0; i < state.cfg.goals.length; i++) {
       var g = state.cfg.goals[i];
       if (goalProgress(state, g).done) continue;
+      if (state.settlement) {
+        var suggested = Settlement.goalHint(state, g, settlementApi);
+        if (suggested) return Object.assign({ why: 'goal-' + g.kind, goal: i }, suggested);
+      }
       var block = null, cells = null, why = null;
       if (g.kind === 'count' && state.cfg.blocks.indexOf(g.type) >= 0) {
         block = g.type; cells = legalTargets(state, block); why = 'goal-count';
@@ -481,7 +525,8 @@
     for (var a = 0; a < acts.length; a++) if (acts[a].type === 'place') {
       return { type: 'place', x: acts[a].x, y: acts[a].y, block: acts[a].block, why: 'any' };
     }
-    if (acts.length) return { type: acts[0].type, x: acts[0].x, y: acts[0].y, why: 'any' };
+    if (acts.length) return state.settlement ? Object.assign({ why: 'any' }, acts[0])
+      : { type: acts[0].type, x: acts[0].x, y: acts[0].y, why: 'any' };
     return null;
   }
 
@@ -517,14 +562,17 @@
   function validateCommandShape(cmd, maxLen) {
     if (!cmd || typeof cmd !== 'object') return INVALID.BAD_SHAPE;
     if (JSON.stringify(cmd).length > (maxLen || 512)) return INVALID.BAD_SHAPE;
-    if (['gather', 'place', 'remove', 'resign'].indexOf(cmd.type) < 0) return INVALID.BAD_CMD;
+    var settlementTool = Settlement.tools.includes(cmd.type);
+    if (!settlementTool && ['gather', 'place', 'remove', 'resign'].indexOf(cmd.type) < 0) return INVALID.BAD_CMD;
     if (cmd.id != null && (typeof cmd.id !== 'string' || cmd.id.length > 64)) return INVALID.BAD_SHAPE;
-    if (cmd.type === 'place') {
-      if (!Number.isInteger(cmd.x) || !Number.isInteger(cmd.y)) return INVALID.BAD_SHAPE;
+    if (cmd.type === 'place' || cmd.type === 'helper-place') {
       if (typeof cmd.block !== 'string' || cmd.block.length > 16) return INVALID.BAD_SHAPE;
     }
-    if (cmd.type === 'remove') {
+    if (cmd.type === 'remove' || cmd.type === 'place' || settlementTool) {
       if (!Number.isInteger(cmd.x) || !Number.isInteger(cmd.y)) return INVALID.BAD_SHAPE;
+    }
+    if (cmd.type === 'stamp' || cmd.type === 'mark-room') {
+      if (typeof cmd.option !== 'string' || cmd.option.length > 16) return INVALID.BAD_SHAPE;
     }
     return null;
   }
@@ -546,11 +594,14 @@
     GOAL_PT: GOAL_PT,
     TOPPERS: TOPPERS,
     NEEDS_SUPPORT: NEEDS_SUPPORT,
+    BLUEPRINTS: Settlement.blueprints,
+    SETTLEMENT_TOOLS: Settlement.tools,
     createGame: createGame,
     applyCommand: applyCommand,
     checkPlace: checkPlace,
     checkRemove: checkRemove,
     checkGather: checkGather,
+    checkAction: checkAction,
     legalActions: legalActions,
     legalTargets: legalTargets,
     hint: hint,

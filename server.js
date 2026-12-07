@@ -72,7 +72,7 @@ function trustedConfig(contentId, kind) {
   if (!contentId || typeof contentId !== 'string' || contentId.length > 64) return null;
   const j = Content.JOURNEY.find(l => l.id === contentId);
   if (j) return j;
-  const c = Content.CHALLENGES.find(l => l.id === contentId);
+  const c = Content.CHALLENGES.find(l => l.id === contentId) || Content.SETTLEMENT.find(l => l.id === contentId);
   if (c) return c;
   const p = Content.PRACTICE.find(l => l.id === contentId);
   if (p) return p;

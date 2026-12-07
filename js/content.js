@@ -1,5 +1,5 @@
 /* Blockstead — versioned content: blocks, themes, journey, challenges,
- * tutorial lessons, practice presets, daily ruleset generator.
+ * settlement, tutorial lessons, practice presets, daily ruleset generator.
  * Shared browser (window.BSContent) / Node. Content is data-only; all
  * randomness enters through the config seed.
  */
@@ -12,6 +12,7 @@
   'use strict';
 
   var CONTENT_VERSION = 1;
+  var SETTLEMENT_VERSION = 2;
 
   // ---------- blocks ----------
   // Shape + icon + label reinforce color (color is never the only cue).
@@ -21,7 +22,9 @@
     glass: { label: 'Glass',  icon: '\u{1F9CA}', color: 0x9fd8e8, colorHC: 0x4cc9f0, shape: 'pane' },
     plant: { label: 'Plant',  icon: '\u{1F33F}', color: 0x6fbf5a, colorHC: 0x2f9e44, shape: 'sprout' },
     lamp:  { label: 'Lamp',   icon: '\u{1F3EE}', color: 0xffd27a, colorHC: 0xffd60a, shape: 'lantern' },
-    rock:  { label: 'Rock',   icon: '\u26F0',    color: 0x6b6560, colorHC: 0x6b6560, shape: 'boulder' }
+    rock:  { label: 'Rock',   icon: '\u26F0',    color: 0x6b6560, colorHC: 0x6b6560, shape: 'boulder' },
+    metal: { label: 'Metal',  icon: '\u{1F9F1}', color: 0xa6bec5, colorHC: 0xf0fbff, shape: 'ingot' },
+    cap:   { label: 'Capstone', icon: '\u{1F537}', color: 0xead394, colorHC: 0xffed00, shape: 'capstone' }
   };
   var PLACEABLE = ['wood', 'stone', 'glass', 'plant', 'lamp'];
 
@@ -40,8 +43,8 @@
       palette: { sky: 0xe8b088, horizon: 0xf0d0a8, ground: 0xb87a4f, soil: 0x96543a,
                  sun: 0xffd8a0, sunInt: 1.15, fog: 0xd8a888, water: 0x5f8fa8, leaf: 0x8a8a3a } },
     { id: 'nightfall',name: 'Nightfall',     unlockStars: 85,
-      palette: { sky: 0x232c48, horizon: 0x3a4468, ground: 0x3a4a42, soil: 0x3a3230,
-                 sun: 0x9fb8ff, sunInt: 0.45, fog: 0x2a3450, water: 0x2a3a58, leaf: 0x2f4a38 } }
+      palette: { sky: 0x2c3c68, horizon: 0x5c72a6, ground: 0x4d6b5e, soil: 0x62544c,
+                 sun: 0xc8ddff, sunInt: 0.92, fog: 0x425684, water: 0x42669a, leaf: 0x3f6e54 } }
   ];
 
   // ---------- plot sizes ----------
@@ -149,6 +152,99 @@
   }
 
   var JOURNEY = J.map(expandLevel);
+
+  // Settlement is a second set of authored plots. The version stays local to
+  // these stages so existing Journey and ranked daily replays are unchanged.
+  var SETTLEMENT = [
+    {
+      id: 'settlement-millrace', name: 'First Waterway', plot: SIZES.s,
+      start: { wood: 1, stone: 1 },
+      intro: 'Dam the side channel, dig a route to the marked bed, then bridge a flowing tile.',
+      goals: [{ kind: 'dam', n: 1 }, { kind: 'water', n: 1 }, { kind: 'bridge', n: 1 }],
+      settlement: {
+        tools: ['dam', 'dig', 'bridge'],
+        spring: { x: 0, y: 1 }, beds: [{ x: 3, y: 2 }],
+        dug: [{ x: 1, y: 1 }, { x: 1, y: 2 }]
+      },
+      moveLimit: 12, par: { moves: 6 }
+    },
+    {
+      id: 'settlement-garden', name: 'Kitchen Garden', plot: SIZES.s,
+      start: { wood: 1, stone: 1 },
+      intro: 'Plant both marked beds and connect them to the spring. Crops ripen after two watered moves.',
+      goals: [{ kind: 'water', n: 2 }, { kind: 'harvest', n: 2 }],
+      settlement: {
+        tools: ['plant-crop', 'dig', 'harvest', 'bridge'],
+        spring: { x: 0, y: 1 }, beds: [{ x: 3, y: 0 }, { x: 3, y: 2 }],
+        dug: [{ x: 1, y: 1 }]
+      },
+      moveLimit: 12, par: { moves: 7 }
+    },
+    {
+      id: 'settlement-quarry', name: 'Deep Cut', plot: SIZES.s, theme: 'canyon',
+      blocks: ['wood', 'stone', 'metal'],
+      start: { wood: 1, stone: 0, metal: 0 }, gather: {},
+      intro: 'Dig twice in one tile, then mine the deeper layer for metal and more stone. Use both in your build.',
+      goals: [{ kind: 'metal', n: 1 }, { kind: 'count', type: 'stone', n: 2 }, { kind: 'count', type: 'metal', n: 1 }],
+      settlement: { tools: ['dig', 'mine'], depth: 2 },
+      moveLimit: 10, par: { moves: 6 }
+    },
+    {
+      id: 'settlement-workshop', name: 'Workshop Row', plot: SIZES.m, theme: 'ember',
+      start: { wood: 5, stone: 5 },
+      intro: 'Stamp a hut, store, and stair on pairs of level tiles. Mark each finished shape to give it a job.',
+      goals: [{ kind: 'room', n: 1, option: 'hut' }, { kind: 'room', n: 1, option: 'store' }, { kind: 'room', n: 1, option: 'stair' }],
+      settlement: {
+        tools: ['stamp', 'mark-room'], blueprints: ['hut', 'store', 'stair'],
+        dug: [{ x: 1, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 3 }]
+      },
+      moveLimit: 16, par: { moves: 6 }
+    },
+    {
+      id: 'settlement-neighbors', name: 'New Neighbors', plot: SIZES.m,
+      start: { wood: 8, stone: 1 }, gather: GATHERS[1],
+      intro: 'Give the two helpers roofs. Ask them to gather or place a block by marking a column.',
+      goals: [{ kind: 'heart', n: 2 }, { kind: 'helper', n: 2 }],
+      settlement: {
+        tools: ['helper-gather', 'helper-place', 'stamp', 'mark-room'],
+        blueprints: ['hut'], helpers: 2
+      },
+      moveLimit: 14, par: { moves: 8 }
+    },
+    {
+      id: 'settlement-dry-season', name: 'Dry Season', plot: SIZES.s, theme: 'canyon',
+      start: { wood: 1, stone: 1 },
+      intro: 'Store two units while the spring flows. It dries after move four. Release your reserve to water the bed.',
+      goals: [{ kind: 'water', n: 1, option: 'after-dry' }],
+      settlement: {
+        tools: ['store-water', 'dig', 'release-water'], dryAfter: 4,
+        spring: { x: 0, y: 1 }, beds: [{ x: 3, y: 2 }],
+        dug: [{ x: 1, y: 1 }]
+      },
+      moveLimit: 12, par: { moves: 5 }
+    },
+    {
+      id: 'settlement-monument', name: 'Festival Square', plot: SIZES.m, theme: 'ember',
+      blocks: ['wood', 'stone', 'plant', 'lamp', 'cap'],
+      start: { wood: 4, stone: 1, plant: 1, lamp: 1, cap: 1 },
+      intro: 'Raise a capstone above a lamp and plant on one column. Give a helper shelter and harvest for the festival.',
+      goals: [{ kind: 'monument', n: 1, h: 4 }, { kind: 'heart', n: 1 }, { kind: 'harvest', n: 1 }],
+      settlement: {
+        tools: ['stamp', 'mark-room', 'dig', 'plant-crop', 'harvest'],
+        blueprints: ['hut'], helpers: 1,
+        spring: { x: 0, y: 2 }, beds: [{ x: 4, y: 3 }],
+        dug: [{ x: 1, y: 2 }, { x: 2, y: 2 }]
+      },
+      moveLimit: 18, par: { moves: 11 }
+    }
+  ].map(function (stage, index) {
+    return Object.assign({
+      version: SETTLEMENT_VERSION, kind: 'settlement', index: index, seed: 700 + index,
+      blocks: ['wood', 'stone'], gather: GATHERS[0], rocks: 0,
+      mechanics: { undo: true, hint: true, remove: true },
+      endless: false, theme: 'meadow'
+    }, stage);
+  });
 
   // ---------- challenges ----------
   var CHALLENGES = [
@@ -324,12 +420,14 @@
 
   return {
     CONTENT_VERSION: CONTENT_VERSION,
+    SETTLEMENT_VERSION: SETTLEMENT_VERSION,
     BLOCKS: BLOCKS,
     PLACEABLE: PLACEABLE,
     THEMES: THEMES,
     SIZES: SIZES,
     GATHERS: GATHERS,
     JOURNEY: JOURNEY,
+    SETTLEMENT: SETTLEMENT,
     CHALLENGES: CHALLENGES,
     PRACTICE: PRACTICE,
     SCORE_CHASE: SCORE_CHASE,

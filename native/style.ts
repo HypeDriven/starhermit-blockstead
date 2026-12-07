@@ -29,6 +29,32 @@ export function initStyles(): void {
   ui.setAnimations(css.animations);
   __l10nStyles({
     ...css.styles,
+    ".goal-done": {
+      background: "#7cfc9a26",
+      border: { width: 1, color: "#7cfc9a73", style: "solid" },
+      radius: 8,
+      padding: { top: 5, end: 9, bottom: 5, start: 9 },
+      text: { color: "#b6f7c8", size: 14.4 },
+    },
+    ".btn-gather-cta": {
+      background: "#2d5a9e",
+      border: { width: 2, color: "$gold", style: "solid" },
+      text: { color: "#ffffff", weight: "700" },
+      hovered: { background: "#3b72c4" },
+    },
+    ".hotkey": {
+      text: { color: "$ink-dim", size: 11.5, weight: "700" },
+    },
+    ".hud-par": {
+      text: { color: "$gold", size: 14.4, weight: "600" },
+    },
+    ".score-preview": {
+      background: "#14243be8",
+      border: { width: 1, color: "#ffd27a88", style: "solid" },
+      radius: 12,
+      padding: { top: 6, end: 12, bottom: 6, start: 12 },
+      text: { color: "$gold", size: 14.4, weight: "700", align: "center" },
+    },
     label: { text: { color: "$ink" } },
     paragraph: { text: { color: "$ink" } },
     checkbox: {

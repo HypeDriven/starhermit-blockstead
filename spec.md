@@ -11,9 +11,9 @@ Present-tense description of the shipped game. Every statement below is true of 
 | Genre | Solo construction puzzle / relaxed builder with ranked seeds |
 | Players | 1; scores compared on device-local boards and, when signed in, the StarHermit `high-score` board |
 | Session | 2–4 min per journey stage, 5–10 min for a daily or challenge, open-ended in score chase |
-| Platforms | The StarHermit engine 1.55.0: natively in the StarHermit client and in desktop and mobile browsers through the engine's web runtime; keyboard, mouse, touch, gamepad |
+| Platforms | The StarHermit engine 1.58.0: natively in the StarHermit client and in desktop and mobile browsers through the engine's web runtime; keyboard, mouse, touch, gamepad |
 | Rendering | `starhermit:scene` (three.js-like) with the runtime's ambient occlusion, bloom, grade and antialiasing per graphics level; the HUD and screens in `starhermit:ui` |
-| Hosting | A StarHermit script game package (`starhermit.txt`: `engine.entry=native/main.ts`, `engine.version=1.55.0`, `engine.minor=55`, capabilities `platform,storage,clipboard`) plus the platform script `score-script.js` (`server=`); `index.html` is the engine's web loader written by `npm run package`; `server.js` is the local dev server |
+| Hosting | A StarHermit script game package (`starhermit.txt`: `engine.entry=native/main.ts`, `engine.version=1.58.0`, `engine.minor=58`, capabilities `platform,storage,clipboard`) plus the platform script `score-script.js` (`server=`); `index.html` is the engine's web loader written by `npm run package`; `server.js` is the local dev server |
 
 ### File map
 
@@ -27,7 +27,7 @@ Present-tense description of the shipped game. Every statement below is true of 
 | `native/platform.ts` | Engine save (progress) with cross-device merge and the browser build's cloud save migrated, the game's settings, player names, invite link, high-score posting through `score-script.js` |
 | `native/classic.ts` | Loads the shared `js/*.js` as classic scripts (the engine's `localStorage` over device storage) and types them |
 | `native/i18n.ts`, `native/style.ts` | Locale from the interface language; the converted style sheet and palette tokens |
-| `js/rng.js`, `js/rules.js`, `js/content.js`, `js/session.js`, `js/store.js` | The pure game (unchanged from the browser build, shared with the Node tests and `server.js`) |
+| `js/rng.js`, `js/rules.js`, `js/settlement.js`, `js/content.js`, `js/session.js`, `js/store.js` | Deterministic rules, content, replays, and persistence shared with the Node tests and `server.js` |
 | `assets/strings.json` | String tables in nine locales on the engine's `strings` (account lines its `starhermit.*` where it has them) |
 | `js/migrate.js` | Engine save document, the browser build's cloud save and settings as the engine client takes them over |
 | `assets/ui-style.json` | `tools/ui-style.css` converted by `starhermit css` (`npm run css`) |
@@ -57,6 +57,17 @@ Blockstead is about the quiet satisfaction of a tidy stack. The valley is warm, 
 **Session shape.** Pick a stage or seed → build for a few minutes → results breakdown with stars → Next stage, Retry, or Menu. Backgrounding the window pauses. Leaving mid-round stores a snapshot, so the title's Play button becomes "Resume round" next time.
 
 **Emotional beat.** The moment the last goal strikes through and the four-note win chime plays over a settlement you can still see behind the results panel.
+
+### Settlement campaign
+
+Open Settlement from the title or Play menu. Its seven plots introduce digging and irrigation, crops, quarrying, working rooms, helpers, drought, and a festival monument. All plots are selectable, and completion saves a personal best for each.
+
+- **Irrigation.** Water travels from the spring through orthogonally connected channels to marked beds. Dams use stone to block the flow. Wooden bridges span a flowing channel. When the spring dries, spend two stored units to reopen flow briefly.
+- **Crops and quarrying.** Marked beds grow a planted crop over watered moves. Harvest once ripe. Each dug layer can be mined once, with deeper layers yielding more stone and, on metal-bearing plots, metal.
+- **Buildings and helpers.** Blueprint cards show the two-column shape and stock cost. A stamp places both stacks in one move when there is room. Mark a matching hut, storehouse, or stair to give it a job. A roofed hut shelters a helper and earns a heart for housing them. Orders let helpers place material or gather supplies for one move.
+- **Monuments.** Finish a column with a lamp, plant, and capstone. The festival plot also asks for shelter and a harvest.
+
+During a Settlement round, use Tools to choose an action and tap a marked tile. On narrow portrait screens, larger tool lists use two columns and keep recipe previews on the cards. The HUD shows the selected tool, objectives, and drought reserve when applicable. The mirror board describes the spring, depth, structures, crops, and room occupancy. Settlement uses version 2 configurations while Journey and the ranked seeds keep their version 1 replay rules.
 
 ## 4. Core loop and rules contract
 
@@ -183,7 +194,7 @@ Actions are declared in `starhermit.txt` (`control.*`, `engine.gamepad.*`); play
 | Setup | Name, intro, facts, ranked note, difficulty / challenge picker, Start, Back |
 | Journey | Stars total, 40-cell grid (number, name, ★☆☆, — when locked), mastery cells outlined gold |
 | Learn | Six lesson cards, ✓ when done |
-| Game (HUD) | Top bar: Pause, stage name, clock, ★ score, moves; goals card; block tray (colour swatch, name, stock) with Gather and Remove; actions tray (Undo, Hint, Skip, Fit, Top); guidance line; lesson banner with Exit lesson |
+| Game (HUD) | Top bar: Pause, stage name, clock, localized Score, moves, and Par target (`≤par`); goals card (`Goals (+150)` with emerald checkmarks when complete); live top-center hover/focus score & height preview; block tray (colour swatch, desktop hotkey badge, name, stock) with Gather (gold CTA when stock/hints need it) and Remove (plus inline Settlement tools on desktop when ≤4 tools); actions tray (Undo, Hint, Skip on desktop/compact, Fit, Top); auto-clearing intro/guidance line; lesson banner with Exit lesson |
 | Pause | Resume, Settings, Help, Restart round, Leave round |
 | Results | Title, win or loss illustration (hidden under 640 px tall), headline, 8-row breakdown, stars, new achievements, time and par, leaderboard line when signed in, Next (journey) / Retry / Menu |
 | Settings | Audio: captions; Graphics: colour palette; Controls & access: left-handed, haptics, text board, confirm moves; "Sound, graphics, language and controls…" opens the runtime's Options |
@@ -191,7 +202,7 @@ Actions are declared in `starhermit.txt` (`control.*`, `engine.gamepad.*`); play
 | Profile | Name, connection note, 8 stats, achievements, theme picker (locked themes show their star cost), Erase local progress with an inline Erase everything / Cancel |
 | Scores | Endless (global) / Today's daily tabs; device-local table with player names |
 
-**Layouts (`screens.ts`, by the window's logical size).** Wide ≥1024 px: goals rail top-left (≤300 px), actions column top-right, tray bottom-centre. Compact 640–1023 px: goals top-right (≤260 px, scrolling at 40 %), actions column bottom-right below the goals, tray bottom-centre. Portrait phone <640 px: goals as a wrapped chip row under the top bar, the tray over the actions row at the bottom, buttons in even columns. Landscape phone (≤540 px tall, ≤959 px wide): goals rail left, actions column right, tray bottom-centre. Left-handed mirrors the actions column and the tray. Screens are centred panels that scroll when taller than the window. The valley is fitted into the rectangle the HUD leaves and centred there with the camera's view offset. The runtime's interface and text size options scale everything.
+**Layouts (`screens.ts`, by the window's logical size).** Wide ≥1024 px: goals rail top-left (≤300 px), actions column top-right, tray bottom-centre (showing inline Settlement tools when a plot has ≤4 tools). Compact 640–1023 px: goals top-right (≤260 px, scrolling at 40 %), actions column bottom-right below the goals, tray bottom-centre. Portrait phone <640 px: 2×2 secondary title buttons, goals as a wrapped chip row under the top bar, compact single-row 4-button build tray over the 4-button actions row at the bottom (no orphan rows). Landscape phone (≤540 px tall, ≤959 px wide): goals rail left, actions column right, tray bottom-centre. Journey, Profile, and Scores place `← Back` in the top header row. Left-handed mirrors the actions column and the tray. Screens are centred panels that scroll when taller than the window. The valley is fitted into the rectangle the HUD leaves and centred there with the camera's view offset. The runtime's interface and text size options scale everything.
 
 ## 8. Art direction
 
@@ -211,7 +222,7 @@ Actions are declared in `starhermit.txt` (`control.*`, `engine.gamepad.*`); play
 | Theme: Ember Dusk | sky `#e8a06a`, ground `#8a7a4a`, soil `#7a5638`, sun `#ffc27a` ×1.0, water `#7a88a8`, leaf `#6a7a35` |
 | Theme: Frostfell | sky `#a8c8e0`, ground `#c8d4da`, soil `#8a96a0`, sun `#eaf4ff` ×0.9, water `#7ab8d8`, leaf `#5a7a6a` |
 | Theme: Red Canyon | sky `#e8b088`, ground `#b87a4f`, soil `#96543a`, sun `#ffd8a0` ×1.15, leaf `#8a8a3a` |
-| Theme: Nightfall | sky `#232c48`, ground `#3a4a42`, soil `#3a3230`, sun `#9fb8ff` ×0.45, water `#2a3a58`, leaf `#2f4a38` |
+| Theme: Nightfall | sky `#2c3c68`, horizon `#5c72a6`, ground `#4d6b5e`, soil `#62544c`, sun `#c8ddff` ×0.92, water `#42669a`, leaf `#3f6e54` |
 
 Colour is never the only cue: each block has an icon (🪵 🪨 🧊 🌿 🏮 ⛰), a label, a stock count, and a distinct shape (leaf cap, lamp cap, rock scale).
 
@@ -219,7 +230,7 @@ Colour is never the only cue: each block has an icon (🪵 🪨 🧊 🌿 🏮 �
 
 **Motion.** Camera uses an exponential spring (`1 − e^(−7·dt)`), interruptible, with a 6-unit intro swoop; placement is a 0.25 s scale pop on the new block; rain is a particle field that fades in over the weather change. Weather advances every 40 s of play through a seeded 6-entry order of sun/sun/cloud/rain (sun always first); cloud dims the sun to 70 %, rain to 45 % and lifts the fog blend. The title showcase turns slowly. **Reduced motion** (the runtime's accessibility option): camera snaps, no pops, no swoop, scenery and rain still.
 
-**Graphics.** ACES filmic tone mapping (exposure 1.05), a hemisphere fill and a sun whose soft shadow box is fitted around the plot (three.js r160's intensities and shadow values, engine minor 28; reflections from `RoomEnvironment(renderer)` given to the block materials as their own envMap at the page's `envMapIntensity`). The runtime's graphics level (Options › Graphics, Auto by default) picks the level; the engine-owned effects (shadows and their map size, AO, bloom resolution, grade, anti-aliasing) are the level's own (`levelSettings()`), and `native/quality.ts` keys the game's art to the level's quality tier (the browser build's presets). At each tier's anchor level:
+**Graphics.** ACES filmic tone mapping (exposure 1.05), a hemisphere fill and a sun whose soft shadow box is fitted around the plot (three.js r160's intensities and shadow values, engine minor 28; reflections from `RoomEnvironment(renderer)` given to the block materials as their own envMap at the page's `envMapIntensity`). The engine selects a base graphics level (`levelSettings()`). Options › Graphics starts in Auto, and Custom lets players lower shadows, ambient occlusion, bloom, color grading, and anti-aliasing. The engine applies those limits to the window, while `native/quality.ts` keys the game's art to the level's quality tier (the browser build's presets). At each tier's anchor level:
 
 | Tier | Shadows | AO | Bloom / grade | AA | Reflections | Detail | Particles | Scenery motion |
 |---|---|---|---|---|---|---|---|---|
@@ -344,9 +355,9 @@ The string tables include complete regional variants for `fr-BE`, `de-BE`, `en-S
 
 <!-- regional-localization:end -->
 
-## Engine 1.55.0
+## Engine 1.58.0
 
-Browser play uses the StarHermit 1.55.0 web runtime on WebGPU, or WebGL 2 where WebGPU is missing. Automatic ray-traced shadows are enabled on supported Vulkan devices, with mapped-shadow fallbacks elsewhere. Packaging creates block-compressed runtime textures and compressed glTF copies, retaining original image fallbacks.
+Browser play uses the StarHermit 1.58.0 web runtime on WebGPU, or WebGL 2 where WebGPU is missing. Automatic ray-traced shadows are enabled on supported Vulkan devices, with mapped-shadow fallbacks elsewhere. On High and Ultra graphics tiers, the sun uses host API 58 contact-hardening penumbra shadows (`sun.shadow.penumbra`) so stacked blocks cast crisp contact shadows that soften with height. Packaging creates block-compressed runtime textures and compressed glTF copies, retaining original image fallbacks.
 
 The help screen replays through retained native UI while its contents, options, layout and key bindings are unchanged.
 
@@ -358,4 +369,4 @@ Higher graphics tiers use native per-object motion blur for moving pieces and ef
 
 On engine 1.53.0 and later, browser play through WebGL 2 compiles a frame's shader programs together and holds that frame until they are linked, blends skinned meshes in one pass, reuses the window pass's depth, and uses a hardware WebGL 2 context when WebGPU's adapter is software.
 
-On engine 1.55.0 (host API minor 55), slow devices get the engine's resolution and quality budget at the lowest graphics levels.
+Host API 56 uses the engine's Auto graphics recommendation when a platform session supplies one and local device detection otherwise. On WebGPU, Auto uses GPU timestamps when supported. Options › Online › Share performance data controls the recommendation and performance reporting. Slow devices use the engine's measured resolution and quality budget, while the highest tiers can use larger effect buffers within device limits.

@@ -32,9 +32,11 @@ import * as platform from "./platform.ts";
 import { lookFor } from "./quality.ts";
 import * as render from "./render.ts";
 import { drawScreens, loadArt } from "./screens.ts";
+import { roomName, sameTool, toolChoices, toolLabel, type ToolCommand } from "./settlement.ts";
 import { applyPalette, initStyles } from "./style.ts";
 
-export type ScreenName = "title" | "modes" | "setup" | "journey" | "learn" | "pause" | "results" | "settings" | "help" | "profile" | "leaderboard";
+export type ScreenName = "title" | "modes" | "setup" | "journey" | "learn" | "pause" | "results" | "settings" | "help" | "profile" | "leaderboard" |
+  "settlement" | "settlement-tools";
 export interface ResultsView {
   won: boolean; title: string; headline: string; rows: [string, string][]; stars: number;
   achievements: { name: string; desc: string }[]; compare: string; hasNext: boolean; nextLabel: string;
@@ -45,7 +47,9 @@ interface Round {
   phase: Phase; session: RoundSession | null; state: State | null; mode: string; levelIndex: number;
   lesson: Lesson | null; lessonEvents: Record<string, number>;
   selectedBlock: Block | null; removeMode: boolean; pendingCell: string | null;
+  settlementTool: ToolCommand | null;
   focusTargets: { x: number; y: number }[]; focusIndex: number;
+  hoverPreview: string | null; hintGather: boolean;
   elapsedMs: number; introText: string | null; weatherMs: number; weatherStep: number; weatherOrder: ("sun" | "cloud" | "rain")[];
 }
 
@@ -68,7 +72,8 @@ export const app = {
 };
 export const round: Round = {
   phase: "title", session: null, state: null, mode: "", levelIndex: -1, lesson: null, lessonEvents: {},
-  selectedBlock: null, removeMode: false, pendingCell: null, focusTargets: [], focusIndex: -1,
+  selectedBlock: null, removeMode: false, pendingCell: null, settlementTool: null, focusTargets: [], focusIndex: -1,
+  hoverPreview: null, hintGather: false,
   elapsedMs: 0, introText: null, weatherMs: 0, weatherStep: 0, weatherOrder: ["sun"],
 };
 export const settings = platform.settings;
@@ -81,12 +86,22 @@ export function currentScreen(): ScreenName | null { return app.stack.length ? a
 export function goalLabel(g: Goal): string {
   if (g.kind === "count") return t("goal.count", { block: I18n.blockLabel(g.type) });
   if (g.kind === "height") return t("goal.height");
-  return t("goal.columns", { h: g.h });
+  if (g.kind === "columns") return t("goal.columns", { h: g.h });
+  if (g.kind === "room" && g.option && g.option !== "after-dry") {
+    const name = roomName(g.option);
+    return t("settle.goal.roomNamed", { room: name }, `Mark ${name}`);
+  }
+  if (g.kind === "water" && g.option === "after-dry") return t("settle.goal.afterDry", null, "Water beds after the drought");
+  const fallback = {
+    water: "Water beds", dam: "Build dams", bridge: "Build bridges", harvest: "Harvest crops", metal: "Mine metal",
+    room: "Mark rooms", heart: "Earn hearts", monument: "Finish monuments", helper: "Assign helper work",
+  };
+  return t("settle.goal." + g.kind, null, fallback[g.kind]);
 }
 export function goalsView(s: State): { label: string; have: number; need: number; done: boolean }[] {
   return s.cfg.goals.map((g, i) => {
     const p = Rules.goalProgress(s, g);
-    return { label: goalLabel(g), have: p.have, need: p.need, done: s.goalsDone[i] || p.done };
+    return { label: goalLabel(g), have: p.have, need: p.need, done: p.done || (!s.settlement && !!s.goalsDone[i]) };
   });
 }
 export function movesText(s: State): string {
@@ -108,11 +123,12 @@ export function keyName(action: string): string {
   const named: Record<string, string> = { Space: t("key.Space"), Enter: t("key.Enter"), Escape: t("key.Esc"), Esc: t("key.Esc") };
   return named[first] ?? first;
 }
-export function announce(msg: string): void { if (msg) ui.announce(msg); }
+const pendingAnnouncements = new Set<string>();
+export function announce(msg: string): void { if (msg) pendingAnnouncements.add(msg); }
 export function toast(text: string): void { ui.toast!(text, { duration: 2.4, position: "top", offset: 8, style: "toast" }); announce(text); }
-/** The HUD guidance line (sticky until the next one, else 2.6 s). */
-export function message(text: string, sticky = false): void {
-  app.message = text ? { text, until: sticky ? null : now() + 2.6 } : null;
+/** The HUD guidance line (sticky until the next one, else `duration` s). */
+export function message(text: string, sticky = false, duration = 2.6): void {
+  app.message = text ? { text, until: sticky ? null : now() + duration } : null;
   if (text) announce(text);
 }
 function haptic(ms: number): void {
@@ -167,7 +183,12 @@ function legalCellSet(): Set<string> {
   const set = new Set<string>();
   const s = round.state;
   if (!s || s.terminal) return set;
-  if (round.removeMode) {
+  const selected = round.settlementTool;
+  if (selected) {
+    for (let y = 0; y < s.cfg.plot.rows; y++) for (let x = 0; x < s.cfg.plot.cols; x++) {
+      if (Rules.checkAction(s, { ...selected, x, y }) === null) set.add(x + "," + y);
+    }
+  } else if (round.removeMode) {
     for (let y = 0; y < s.cfg.plot.rows; y++) for (let x = 0; x < s.cfg.plot.cols; x++) if (Rules.checkRemove(s, x, y) === null) set.add(x + "," + y);
   } else if (round.selectedBlock) {
     for (const c of Rules.legalTargets(s, round.selectedBlock)) set.add(c.x + "," + c.y);
@@ -185,7 +206,7 @@ function refreshScene(events?: RulesEvent[]): void {
     const h = s.grid[y]![x]!.length;
     cells.push({ x, y, h: round.removeMode ? h - 1 : h });
   }
-  render.highlightTargets(cells, round.selectedBlock);
+  render.highlightTargets(cells, round.settlementTool?.block ?? (round.settlementTool ? null : round.selectedBlock));
 }
 export function invalidText(reason: string): string { return t("inv." + reason, null, t("inv.default")); }
 
@@ -198,7 +219,24 @@ export function execute(fields: Command): void {
   }
   if (res.duplicate) return;
   round.state = res.state;
+  round.hintGather = false;
+  round.hoverPreview = null;
+  hovered = "";
+  render.ghost(null);
+  if (round.introText && app.message?.text === round.introText && res.state.moves >= 1) {
+    app.message = null;
+  }
+  // If the selected block just ran out and isn't needed for an unmet count goal,
+  // smoothly switch to another stocked block that has legal targets.
+  if (!res.state.terminal && !round.settlementTool && !round.removeMode && round.selectedBlock && (res.state.inv[round.selectedBlock] ?? 0) === 0) {
+    const needCur = res.state.cfg.goals.some((g, i) => !res.state.goalsDone[i] && g.kind === "count" && g.type === round.selectedBlock);
+    if (!needCur) {
+      const next = res.state.cfg.blocks.find((b) => (res.state.inv[b] ?? 0) > 0 && Rules.legalTargets(res.state, b).length > 0);
+      if (next) round.selectedBlock = next;
+    }
+  }
   processEvents(res.events);
+  rebuildFocusTargets();
   refreshScene(res.events);
   checkLesson(res.events);
   if (!round.state) return; // a completed lesson already left the round
@@ -208,6 +246,7 @@ export function execute(fields: Command): void {
 
 function processEvents(events: RulesEvent[]): void {
   const p = platform.progress;
+  const goals: string[] = [];
   for (const e of events) {
     switch (e.type) {
       case "gather": {
@@ -218,7 +257,7 @@ function processEvents(events: RulesEvent[]): void {
         break;
       }
       case "place":
-        audio.play("place-" + e.block); haptic(20);
+        audio.play("place-" + (e.block === "metal" ? "stone" : e.block === "cap" ? "wood" : e.block)); haptic(20);
         if ((e.h ?? 0) >= 5) unlock("tower-5");
         p.stats.placed++;
         unlock("first-place");
@@ -226,14 +265,23 @@ function processEvents(events: RulesEvent[]): void {
       case "remove": audio.play("remove"); haptic(20); break;
       case "goal":
         audio.play("goal"); haptic(40);
-        message(t("msg.goal", { g: goalLabel(e.goal!) }));
-        announce(t("an.goal", { g: goalLabel(e.goal!) }));
+        goals.push(goalLabel(e.goal!));
         break;
       case "wave": audio.play("wave"); message(t("msg.wave", { n: e.wave ?? 0 })); break;
+      case "dig":
+      case "dam":
+      case "bridge":
+      case "plant-crop":
+      case "mark-room":
+      case "store-water":
+      case "release-water": audio.play("place-stone"); haptic(20); break;
+      case "harvest": audio.play("gather"); haptic(20); message(t("settle.harvested", null, "Crop harvested")); break;
+      case "heart": audio.play("star"); haptic(35); message(t("settle.heartEarned", null, "A sheltered neighbor gave you a heart")); break;
       case "win": audio.play("win"); break;
       case "lose": audio.play("lose"); break;
     }
   }
+  if (goals.length) message(t("msg.goal", { g: goals.join(", ") }));
 }
 
 function seedWeather(seed: number): void {
@@ -265,8 +313,10 @@ function beginRound(sess: RoundSession, mode: string, levelIndex: number): void 
   round.lesson = null; round.lessonEvents = {};
   round.selectedBlock = cfg.blocks[0] ?? null;
   round.removeMode = false;
+  round.settlementTool = toolChoices(cfg)[0] ?? null;
   round.pendingCell = null;
   round.focusTargets = []; round.focusIndex = -1;
+  round.hoverPreview = null; round.hintGather = false;
   round.elapsedMs = sess.state.elapsedMs;
   round.phase = "active";
   audio.start();
@@ -319,9 +369,9 @@ function endRound(): void {
     p.dailiesDone[date] = Math.max(p.dailiesDone[date] ?? 0, s.score.total);
     if (Object.keys(p.dailiesDone).length >= 7) unlock("daily-7");
   }
-  if (round.mode === "challenge" && s.terminal!.won) {
+  if ((round.mode === "challenge" || round.mode === "settlement") && s.terminal!.won) {
     p.challengeBest[s.cfg.id] = Math.max(p.challengeBest[s.cfg.id] ?? 0, s.score.total);
-    if (Content.CHALLENGES.every((c) => (p.challengeBest[c.id] ?? 0) > 0)) unlock("challenger");
+    if (round.mode === "challenge" && Content.CHALLENGES.every((c) => (p.challengeBest[c.id] ?? 0) > 0)) unlock("challenger");
   }
   if (round.mode === "score") {
     p.endlessBest = Math.max(p.endlessBest, s.score.total);
@@ -360,14 +410,14 @@ export function resultsView(): ResultsView | null {
     [t("r.waves"), s.wave > 1 ? String(s.wave - 1) : "—"], [t("r.total"), String(s.score.total)],
   ];
   const stars = round.mode === "journey" && won ? platform.progress.journeyStars[s.cfg.id] ?? 1 : 0;
-  const hasNext = round.mode === "journey" && won && round.levelIndex + 1 < Content.JOURNEY.length;
+  const next = won ? nextRoundConfig() : undefined;
   return {
     won, title: won ? t("r.won") : t("results.over"),
     headline: won ? t("r.wonHead", { name: I18n.cfgName(s.cfg), n: s.moves })
       : t("r.lostHead", { reason: t("term." + s.terminal.reason, null, s.terminal.reason), n: s.score.total }),
     rows, stars, achievements: lastAchievements.map((a) => I18n.achievementView(a)),
     compare: won ? t("r.compare", { t: fmtClock(s.elapsedMs), p: s.cfg.par ? s.cfg.par.moves : "—" }) : "",
-    hasNext, nextLabel: hasNext ? t("r.nextName", { name: I18n.cfgName(Content.JOURNEY[round.levelIndex + 1]) }) : t("btn.next"),
+    hasNext: !!next, nextLabel: next ? t("r.nextName", { name: I18n.cfgName(next) }) : t("btn.next"),
   };
 }
 function showResults(): void {
@@ -412,11 +462,21 @@ function submitScore(): void {
 
 // ------------------------------------------------------------------ the round in progress (device)
 const ROUND_KEY = "blockstead.round.v1";
-interface Snapshot { cfg: Cfg; commands: Command[]; mode: string; levelIndex: number; at: number }
+interface Snapshot {
+  cfg: Cfg; commands: Command[]; mode: string; levelIndex: number; at: number; invalid?: number;
+  tool?: ToolCommand | null; block?: Block | null; removing?: boolean;
+}
 function saveRoundSnapshot(): void {
   if (!round.session || !round.state || round.state.terminal) return;
   try {
-    localStorage.setItem(ROUND_KEY, JSON.stringify({ cfg: round.session.cfg, commands: round.session.log, mode: round.mode, levelIndex: round.levelIndex, at: Date.now() }));
+    const snapshot: Snapshot = { cfg: round.session.cfg, commands: round.session.log, mode: round.mode,
+      levelIndex: round.levelIndex, at: Date.now(), invalid: round.session.invalid };
+    if (round.state.settlement) {
+      snapshot.tool = round.settlementTool;
+      snapshot.block = round.selectedBlock;
+      snapshot.removing = round.removeMode;
+    }
+    localStorage.setItem(ROUND_KEY, JSON.stringify(snapshot));
   } catch { /* the round stays in memory */ }
 }
 export function clearRoundSnapshot(): void { try { localStorage.removeItem(ROUND_KEY); } catch { /* gone */ } }
@@ -430,15 +490,17 @@ function loadRoundSnapshot(): Snapshot | null {
 }
 declare const localStorage: { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void };
 function resumeSnapshot(snap: Snapshot): boolean {
-  const sess = Session.createSession(snap.cfg);
-  for (const cmd of snap.commands) {
-    if (Rules.validateCommandShape(cmd)) return false;
-    const res = Rules.applyCommand(sess.state, cmd);
-    if (!res.ok) return false;
-    sess.state = res.state;
-    sess.log.push(cmd);
-  }
+  const sess = Session.restoreSession(snap.cfg, snap.commands, snap.invalid);
+  if (!sess || sess.terminal) return false;
   beginRound(sess, snap.mode || "practice", snap.levelIndex ?? -1);
+  if (sess.state.settlement && "tool" in snap) {
+    const selection = toolChoices(sess.cfg).find((choice) => sameTool(snap.tool ?? null, choice));
+    round.settlementTool = selection ?? null;
+    if (snap.block && sess.cfg.blocks.includes(snap.block)) round.selectedBlock = snap.block;
+    round.removeMode = !!snap.removing && !selection && sess.cfg.mechanics.remove !== false;
+    rebuildFocusTargets();
+    refreshScene();
+  }
   round.introText = null;
   toast(t("toast.restored"));
   announce(t("an.restored", { moves: movesText(sess.state) }));
@@ -474,22 +536,68 @@ export function onMirrorCell(x: number, y: number): void {
   commitCell(x, y);
 }
 function commitCell(x: number, y: number): void {
-  if (round.removeMode) execute({ type: "remove", x, y });
+  if (round.settlementTool) execute({ ...round.settlementTool, x, y });
+  else if (round.removeMode) execute({ type: "remove", x, y });
   else if (round.selectedBlock) execute({ type: "place", x, y, block: round.selectedBlock });
   else message(t("msg.pickBlock"));
+}
+export function gatherYieldText(s: State): string {
+  const parts = Object.entries(s.cfg.gather ?? {})
+    .filter(([, r]) => !!r && r[1] > 0)
+    .map(([b, r]) => `+${r![0] === r![1] ? r![0] : `${r![0]}–${r![1]}`} ${I18n.blockLabel(b)}`);
+  return parts.length ? `${t("aria.gather")} · ${parts.join(", ")}` : t("aria.gather");
+}
+const BLOCK_PTS: Partial<Record<Block, number>> = { wood: 5, stone: 7, glass: 10, plant: 9, lamp: 14, metal: 12, cap: 16 };
+export function blockPoints(b: Block): number { return BLOCK_PTS[b] ?? 0; }
+function previewMove(s: State, cmd: Command): string | null {
+  const res = Rules.applyCommand(s, cmd);
+  if (!res.ok) return null;
+  const parts: string[] = [];
+  const baseDelta = Rules.currentScore(res.state) - Rules.currentScore(s);
+  const doneGoals = res.events.filter((e) => e.type === "goal" && e.goal).map((e) => "✓ " + goalLabel(e.goal!));
+  const goalBonus = doneGoals.length * 150;
+  if (res.state.terminal?.won) {
+    const winDelta = res.state.score.total - Rules.currentScore(s);
+    const extras: string[] = [];
+    if (cmd.type === "place" && cmd.block && BLOCK_PTS[cmd.block]) extras.push(`+${BLOCK_PTS[cmd.block]}`);
+    if (goalBonus > 0) extras.push(`+${goalBonus}`);
+    const bonus = res.state.score.win + res.state.score.par + res.state.score.stock;
+    if (bonus > 0) extras.push(`+${bonus}`);
+    parts.push(`+${winDelta} (${extras.join(" ")})`);
+  } else if (baseDelta > 0) {
+    if (goalBonus > 0 && baseDelta > goalBonus) parts.push(`+${baseDelta} (+${baseDelta - goalBonus} +${goalBonus})`);
+    else parts.push(`+${baseDelta}`);
+  } else if (baseDelta < 0) {
+    parts.push(`−${-baseDelta}`);
+  }
+  if (cmd.type === "place" && cmd.x != null && cmd.y != null) {
+    const built = res.state.grid[cmd.y]![cmd.x]!.filter((b) => b !== "rock").length;
+    if (built >= 2) parts.push(`H${built}`);
+  }
+  if (doneGoals.length) parts.push(...doneGoals);
+  return parts.length ? parts.join(" · ") : null;
 }
 function showGhost(x: number, y: number): void {
   const s = round.state;
   if (!s) return;
   const st = s.grid[y]![x]!;
-  if (round.removeMode) {
+  round.hoverPreview = null;
+  if (round.settlementTool) {
+    const cmd: Command = { ...round.settlementTool, x, y };
+    const reason = Rules.checkAction(s, cmd);
+    render.ghost(x, y, st.length, reason === null, true);
+    if (reason) message(invalidText(reason));
+    else round.hoverPreview = previewMove(s, cmd);
+  } else if (round.removeMode) {
     const reason = Rules.checkRemove(s, x, y);
     render.ghost(x, y, Math.max(0, st.length - 1), reason === null);
     if (reason) message(invalidText(reason));
+    else round.hoverPreview = previewMove(s, { type: "remove", x, y });
   } else if (round.selectedBlock) {
     const reason = Rules.checkPlace(s, x, y, round.selectedBlock);
     render.ghost(x, y, st.length, reason === null);
     if (reason) message(invalidText(reason));
+    else round.hoverPreview = previewMove(s, { type: "place", x, y, block: round.selectedBlock });
   }
 }
 let hovered = "";
@@ -498,7 +606,7 @@ function onHover(cell: { x: number; y: number } | null): void {
   if (key === hovered) return;
   hovered = key;
   if (round.phase !== "active" || !round.state) return;
-  if (!cell) { render.ghost(null); return; }
+  if (!cell) { round.hoverPreview = null; render.ghost(null); return; }
   showGhost(cell.x, cell.y);
 }
 function rebuildFocusTargets(): void {
@@ -522,10 +630,35 @@ function placeFocused(): void {
 export function selectBlock(b: Block): void {
   round.selectedBlock = b;
   round.removeMode = false;
+  round.settlementTool = null;
+  round.pendingCell = null;
+  round.hoverPreview = null;
   audio.play("select");
   rebuildFocusTargets();
   refreshScene();
   announce(t("an.selected", { b: I18n.blockLabel(b) }));
+  if (round.state?.settlement) saveRoundSnapshot();
+}
+export function selectSettlementTool(cmd: ToolCommand): void {
+  if (!round.state?.settlement) return;
+  round.settlementTool = cmd;
+  round.removeMode = false;
+  round.pendingCell = null;
+  if (currentScreen() === "settlement-tools") back();
+  render.ghost(null);
+  audio.play("select");
+  rebuildFocusTargets();
+  refreshScene();
+  const target = toolLabel(cmd);
+  message(t("settle.actionSelected", { tool: target }, `${target}: choose a marked tile.`));
+  saveRoundSnapshot();
+}
+export function readyRoomTool(): ToolCommand | null {
+  const s = round.state, log = round.session?.log;
+  const last = log?.[log.length - 1];
+  if (!s?.settlement || round.settlementTool?.type !== "stamp" || last?.type !== "stamp" || !last.option) return null;
+  const tool: ToolCommand = { type: "mark-room", option: last.option };
+  return Rules.checkAction(s, { ...tool, x: last.x, y: last.y }) === null ? tool : null;
 }
 function cycleBlock(d: number): void {
   const blocks = round.state?.cfg.blocks ?? [];
@@ -538,10 +671,13 @@ export function toggleRemove(): void {
   if (!s) return;
   if (s.cfg.mechanics.remove === false) { message(invalidText("remove-disabled")); audio.play("invalid"); return; }
   round.removeMode = !round.removeMode;
+  round.settlementTool = null;
+  round.pendingCell = null;
   audio.play(round.removeMode ? "select" : "deselect");
   rebuildFocusTargets();
   refreshScene();
   announce(round.removeMode ? t("an.removeOn") : t("an.removeOff"));
+  if (round.state?.settlement) saveRoundSnapshot();
 }
 export function doUndo(): void {
   if (!round.session || round.phase !== "active") return;
@@ -552,6 +688,9 @@ export function doUndo(): void {
   }
   Session.undo(round.session);
   round.state = round.session.state;
+  round.hoverPreview = null;
+  hovered = "";
+  render.ghost(null);
   audio.play("undo");
   checkLesson([{ type: "undo" }]);
   if (!round.state) return; // the undo lesson just completed and left the round
@@ -568,12 +707,27 @@ export function doHint(): void {
   if (!h) { message(t("msg.noHint")); return; }
   if (h.type === "gather") {
     const need = /^need-/.test(h.why ?? "") ? h.why!.slice(5) : null;
-    message(t("hint.gather", { what: need ? I18n.blockLabel(need) : t("hint.supplies") }));
-  } else if (h.block) {
+    round.hintGather = true;
+    round.hoverPreview = null;
+    render.ghost(null);
+    message(t("hint.gather", { what: need ? I18n.blockLabel(need) : t("hint.supplies") }), false, 5.5);
+  } else if (h.type === "place" && h.block) {
     const text = t("hint.place", { b: I18n.blockLabel(h.block), x: (h.x ?? 0) + 1, y: (h.y ?? 0) + 1 });
+    round.hintGather = false;
     selectBlock(h.block);
-    message(text);
+    const fi = round.focusTargets.findIndex((c) => c.x === h.x && c.y === h.y);
+    if (fi >= 0) round.focusIndex = fi;
+    message(text, false, 5.5);
     showGhost(h.x!, h.y!);
+  } else if (s.settlement && h.x != null && h.y != null && Rules.SETTLEMENT_TOOLS.some((type) => type === h.type)) {
+    const cmd = { type: h.type, option: h.option, block: h.block } as ToolCommand;
+    round.hintGather = false;
+    selectSettlementTool(cmd);
+    const fi = round.focusTargets.findIndex((c) => c.x === h.x && c.y === h.y);
+    if (fi >= 0) round.focusIndex = fi;
+    showGhost(h.x, h.y);
+    const tool = toolLabel(cmd), x = h.x + 1, y = h.y + 1;
+    message(t("settle.hint", { tool, x, y }, `${tool} at column ${x}, row ${y}.`), false, 5.5);
   }
 }
 export function gather(): void { execute({ type: "gather" }); }
@@ -618,11 +772,14 @@ export function restartRound(): void {
   funnel("retry");
   startRound(cfg, mode, idx);
 }
+function nextRoundConfig(): Cfg | undefined {
+  if (round.levelIndex < 0) return;
+  if (round.mode === "journey") return Content.JOURNEY[round.levelIndex + 1];
+  if (round.mode === "settlement") return Content.SETTLEMENT[round.levelIndex + 1];
+}
 export function nextStage(): void {
-  if (round.mode === "journey" && round.levelIndex + 1 < Content.JOURNEY.length) {
-    const next = round.levelIndex + 1;
-    startRound(Content.JOURNEY[next]!, "journey", next);
-  }
+  const next = nextRoundConfig();
+  if (next) startRound(next, round.mode, round.levelIndex + 1);
 }
 
 // ------------------------------------------------------------------ lessons
@@ -676,6 +833,7 @@ export function quitLesson(): void {
 export function selectMode(id: string): void {
   if (id === "learn") { showScreen("learn"); return; }
   if (id === "journey") { showScreen("journey"); return; }
+  if (id === "settlement") { showScreen("settlement"); return; }
   if (id === "challenge") {
     const next = Content.CHALLENGES.find((c) => !platform.progress.challengeBest[c.id]) ?? Content.CHALLENGES[0]!;
     challengeSetup(next);
@@ -691,7 +849,13 @@ export function setupFor(id: string): void {
     const cfg = Content.dailyConfig(date);
     app.setup = {
       cfg, mode: "daily", ranked: true, options: null,
-      facts: [t("f.dailySeed", { date }), t("f.expected"), cfg.moveLimit ? t("f.moveLimit", { n: cfg.moveLimit }) : t("f.noLimit"), t("f.undoHints")],
+      facts: [
+        t("f.dailySeed", { date }),
+        t("f.expected"),
+        cfg.moveLimit ? t("f.moveLimit", { n: cfg.moveLimit }) : t("f.noLimit"),
+        ...(cfg.par ? [`★ ${t("r.par")}: ≤${cfg.par.moves}`] : []),
+        t("f.undoHints"),
+      ],
     };
   } else if (id === "practice") {
     const p = Content.PRACTICE.find((x) => x.id === app.practiceId) ?? Content.PRACTICE[0]!;
@@ -707,6 +871,8 @@ export function setupFor(id: string): void {
     };
   } else if (id === "challenge" && app.setup) {
     challengeSetup(app.setup.cfg, true);
+  } else if (id === "settlement" && app.setup) {
+    settlementSetup(app.setup.cfg, true);
   }
 }
 function challengeFacts(c: Cfg): string[] {
@@ -726,6 +892,12 @@ export function challengeSetup(c: Cfg, rerender = false): void {
   };
   if (!rerender) showScreen("setup", currentScreen() === "setup");
 }
+export function settlementSetup(cfg: Cfg, rerender = false): void {
+  const facts = cfg.goals.map((goal) => `${goalLabel(goal)} · ${goal.n}`);
+  if (cfg.moveLimit) facts.push(t("f.moveLimit", { n: cfg.moveLimit }));
+  app.setup = { cfg, mode: "settlement", ranked: false, facts, options: null };
+  if (!rerender) showScreen("setup", currentScreen() === "setup");
+}
 export function setupOption(value: string): void {
   const s = app.setup;
   if (!s) return;
@@ -735,7 +907,12 @@ export function setupOption(value: string): void {
     if (c) challengeSetup(c, true);
   }
 }
-export function startSetupRound(): void { if (app.setup) startRound(app.setup.cfg, app.setup.mode, -1); }
+export function startSetupRound(): void {
+  if (!app.setup) return;
+  const { cfg, mode } = app.setup;
+  const index = mode === "settlement" ? Content.SETTLEMENT.indexOf(cfg) : -1;
+  startRound(cfg, mode, index);
+}
 export function selectTheme(id: string): void {
   platform.setSetting("theme", id);
   platform.progress.cosmetics.theme = id;
@@ -766,7 +943,7 @@ onAction((e) => {
   }
   if (a === "back") {
     if (frame().frame === app.openedFrame) return;
-    if (app.stack.length > 1) back();
+    if (app.stack.length > 1 || currentScreen() === "settlement-tools") back();
     else if (currentScreen() === "results") { leaveRound(true); showScreen("title"); }
     return;
   }
@@ -890,6 +1067,10 @@ onFixedUpdate(() => {
 let frameDt = 0;
 onUpdate((dt) => {
   frameDt = dt;
+  if (pendingAnnouncements.size) {
+    ui.announce([...pendingAnnouncements].join(" "));
+    pendingAnnouncements.clear();
+  }
   applyLook();
   audio.update();
   const t0 = now();

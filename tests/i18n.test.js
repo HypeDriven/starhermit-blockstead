@@ -24,12 +24,21 @@ for (const r of Object.values(R.INVALID)) if (!/^(unknown|malformed)-command$/.t
 used.add('inv.default');
 for (const r of Object.values(R.TERMINAL)) used.add('term.' + r);
 for (const c of ['select', 'gather', 'place-wood', 'place-stone', 'place-glass', 'place-plant', 'place-lamp', 'remove', 'invalid', 'goal', 'wave', 'win', 'lose', 'undo', 'hint', 'weather-rain', 'weather-cloud', 'round-start', 'lesson-complete', 'pause', 'resume']) used.add('cap.' + c);
-for (const s of ['title', 'modes', 'setup', 'journey', 'learn', 'pause', 'results', 'settings', 'help', 'profile', 'leaderboard']) used.add('scr.' + s);
+for (const s of ['title', 'modes', 'setup', 'journey', 'learn', 'pause', 'results', 'settings', 'help', 'profile', 'leaderboard', 'settlement', 'settlement-tools']) used.add('scr.' + s);
 for (const m of ['learn', 'journey', 'daily', 'practice', 'challenge', 'score']) { used.add('mode.' + m); used.add('mode.' + m + '.d'); used.add('mode.' + m + '.m'); }
 for (const h of ['goal', 'gather', 'place', 'support', 'toppers', 'remove', 'hints', 'camera', 'pause']) { used.add('h.' + h); used.add('h.' + h + '.b'); }
-for (const b of ['wood', 'stone', 'glass', 'plant', 'lamp', 'rock']) used.add('block.' + b);
+for (const b of Object.keys(C.BLOCKS)) used.add('block.' + b);
 for (const c of C.JOURNEY) { used.add('lvl.' + c.id); if (c.intro) used.add('intro.' + c.id); }
 for (const c of C.CHALLENGES) { used.add('ch.' + c.id); used.add('chi.' + c.id); }
+for (const c of C.SETTLEMENT) {
+  used.add('settle.name.' + c.id);
+  used.add('settle.intro.' + c.id);
+  for (const g of c.goals) if (g.kind !== 'count') used.add('settle.goal.' + g.kind);
+}
+for (const action of R.SETTLEMENT_TOOLS) {
+  used.add('settle.tool.' + action);
+  used.add('settle.toolDetail.' + action);
+}
 for (const p of C.PRACTICE) used.add('prac.' + p.id);
 for (const l of C.tutorialLessons()) { used.add('les.' + l.id); used.add('lest.' + l.id); }
 for (const th of C.THEMES) used.add('theme.' + th.id);

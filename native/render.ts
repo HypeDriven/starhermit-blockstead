@@ -133,14 +133,31 @@ function texture(kind: TexKind | "ground"): Texture {
 const mats = {
   wood: new MeshStandardMaterial({ roughness: 0.78 }),
   stone: new MeshStandardMaterial({ roughness: 0.88 }),
-  glass: new MeshPhysicalMaterial({ roughness: 0.12, metalness: 0, transparent: true, opacity: 0.7, clearcoat: 0.8, clearcoatRoughness: 0.1, transmission: 0.45, thickness: 0.35, ior: 1.45, attenuationColor: 0x9fd8e8, attenuationDistance: 2 }),
+  glass: new MeshPhysicalMaterial({ roughness: 0.12, metalness: 0, transparent: true, opacity: 0.62, clearcoat: 0.8, clearcoatRoughness: 0.1, transmission: 0.45, thickness: 0.35, ior: 1.45, attenuationColor: 0x9fd8e8, attenuationDistance: 2 }),
+  glassFrame: new MeshStandardMaterial({ color: 0xdff5ff, roughness: 0.25, metalness: 0.15 }),
   plant: new MeshStandardMaterial({ roughness: 0.8 }),
   plantTop: new MeshStandardMaterial({ roughness: 0.75 }),
   lamp: new MeshPhysicalMaterial({ roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 }),
   rock: new MeshStandardMaterial({ color: 0x6b6560, roughness: 1 }),
+  metal: new MeshStandardMaterial({ roughness: 0.5, metalness: 0.45 }),
+  cap: new MeshStandardMaterial({ roughness: 0.55, metalness: 0.28 }),
   tile: new MeshStandardMaterial({ roughness: 0.92 }),
   tileRock: new MeshStandardMaterial({ color: 0x7a746c, roughness: 1 }),
   soil: new MeshStandardMaterial({ roughness: 1 }),
+  cutSoil: new MeshStandardMaterial({ color: 0xa67a52, roughness: 1 }),
+  cutStone: new MeshStandardMaterial({ color: 0x99918a, roughness: 0.95 }),
+  bed: new MeshStandardMaterial({ color: 0x633822, roughness: 0.95 }),
+  bedEdge: new MeshBasicMaterial({ color: 0xfecb6b }),
+  channel: new MeshStandardMaterial({ color: 0x229dcc, roughness: 0.29, emissive: 0x126782, emissiveIntensity: 0.26 }),
+  irrigatedBed: new MeshStandardMaterial({ color: 0x337d74, roughness: 0.8 }),
+  waterGlint: new MeshBasicMaterial({ color: 0x9aeef4 }),
+  dam: new MeshStandardMaterial({ color: 0x93643e, roughness: 0.88 }),
+  seed: new MeshStandardMaterial({ color: 0x84a74c, roughness: 0.9 }),
+  grain: new MeshStandardMaterial({ color: 0xffca5c, roughness: 0.8 }),
+  roomSign: new MeshStandardMaterial({ color: 0x593e3f, roughness: 0.9 }),
+  heart: new MeshBasicMaterial({ color: 0xff6780 }),
+  helper: new MeshStandardMaterial({ color: 0x8356ae, roughness: 0.9 }),
+  face: new MeshStandardMaterial({ color: 0xfac88e, roughness: 0.84 }),
   ground: new MeshStandardMaterial({ roughness: 1 }),
   water: new MeshPhysicalMaterial({ roughness: 0.22, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.15 }),
   trunk: new MeshStandardMaterial({ color: 0x7a5638, roughness: 1 }),
@@ -148,15 +165,15 @@ const mats = {
   hill: new MeshStandardMaterial({ roughness: 1 }),
   cloud: new MeshStandardMaterial({ color: 0xffffff, roughness: 1 }),
   flower: new MeshStandardMaterial({ roughness: 0.95 }),
-  markerOk: new MeshBasicMaterial({ color: 0x7cfc9a, transparent: true, opacity: 0.9, side: DoubleSide }),
-  markerHover: new MeshBasicMaterial({ color: 0xfff2a8, transparent: true, opacity: 0.95, side: DoubleSide }),
-  markerBad: new MeshBasicMaterial({ color: 0xff6a5e, transparent: true, opacity: 0.9, side: DoubleSide }),
+  markerOk: new MeshBasicMaterial({ color: 0x7cfc9a, transparent: true, opacity: 0.62, side: DoubleSide, depthWrite: false }),
+  markerHover: new MeshBasicMaterial({ color: 0xfff2a8, transparent: true, opacity: 0.95, side: DoubleSide, depthWrite: false }),
+  markerBad: new MeshBasicMaterial({ color: 0xff6a5e, transparent: true, opacity: 0.9, side: DoubleSide, depthWrite: false }),
+  pulseGold: new MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.9, side: DoubleSide, depthWrite: false }),
 };
-type LitKey = "wood" | "stone" | "glass" | "plant" | "plantTop" | "lamp" | "rock" | "tile" | "tileRock" | "soil" | "ground" | "water" | "trunk" | "crown" | "hill" | "cloud" | "flower";
-const LIT: LitKey[] = ["wood", "stone", "glass", "plant", "plantTop", "lamp", "rock", "tile", "tileRock", "soil", "ground", "water", "trunk", "crown", "hill", "cloud", "flower"];
+const LIT = ["wood", "stone", "glass", "plant", "plantTop", "lamp", "rock", "metal", "cap", "tile", "tileRock", "soil", "ground", "water", "trunk", "crown", "hill", "cloud", "flower"] as const;
 const BLOCK_COLORS = {
-  standard: { wood: 0xb07a45, stone: 0x8d9299, glass: 0x9fd8e8, plant: 0x6fbf5a, lamp: 0xffd27a },
-  "high-visibility": { wood: 0xb7791f, stone: 0x9aa0a8, glass: 0x4cc9f0, plant: 0x2f9e44, lamp: 0xffd60a },
+  standard: { wood: 0xb07a45, stone: 0x8d9299, glass: 0x9fd8e8, plant: 0x6fbf5a, lamp: 0xffd27a, metal: 0x738dad, cap: 0xcd8543 },
+  "high-visibility": { wood: 0xb7791f, stone: 0x9aa0a8, glass: 0x4cc9f0, plant: 0x2f9e44, lamp: 0xffd60a, metal: 0x606fff, cap: 0xff9630 },
 };
 let palette: Palette = { sky: 0x87bfe8, horizon: 0xd8ecdc, ground: 0x77a95c, soil: 0x8a6a48, sun: 0xfff2cc, sunInt: 1.25, fog: 0xbcd8e8, water: 0x5f9fc8, leaf: 0x4f8f3f };
 type Weather = "sun" | "cloud" | "rain";
@@ -170,21 +187,26 @@ export function blockColor(b: Block, hv: boolean): number {
 
 function updateMats(): void {
   const c = BLOCK_COLORS[highVis ? "high-visibility" : "standard"];
-  const detailed = !!look?.detailed && !highVis;
-  const map = (m: MeshStandardMaterial, kind: TexKind | "ground"): void => { m.map = detailed ? texture(kind) : null; };
+  const textured = !highVis;
+  const map = (m: MeshStandardMaterial, kind: TexKind | "ground"): void => { m.map = textured ? texture(kind) : null; };
   mats.wood.color.set(c.wood); map(mats.wood, "wood");
   mats.stone.color.set(c.stone); map(mats.stone, "stone");
   mats.glass.color.set(c.glass);
+  mats.glassFrame.color.set(highVis ? 0xbef0ff : 0xdff5ff);
   mats.plant.color.set(c.plant); map(mats.plant, "leaf");
   mats.plantTop.color.set(palette.leaf); map(mats.plantTop, "leaf");
   mats.lamp.color.set(c.lamp); mats.lamp.emissive.set(c.lamp);
   mats.lamp.emissiveIntensity = 2.2; map(mats.lamp, "lamp");
   mats.lamp.emissiveMap = mats.lamp.map;
+  mats.metal.color.set(c.metal);
+  mats.cap.color.set(c.cap);
   mats.tile.color.set(palette.ground); map(mats.tile, "grass");
   map(mats.tileRock, "stone");
   mats.soil.color.set(palette.soil); map(mats.soil, "soil");
   mats.ground.color.set(palette.ground); map(mats.ground, "ground");
   mats.water.color.set(palette.water).multiplyScalar(0.8);
+  mats.channel.color.set(highVis ? 0x25def7 : 0x229dcc);
+  mats.bedEdge.color.set(highVis ? 0xffed9f : 0xfecb6b);
   mats.crown.color.set(palette.leaf);
   mats.hill.color.set(palette.horizon);
   // Clearcoat only where the budget allows it.
@@ -198,22 +220,25 @@ function updateMats(): void {
 }
 
 // --- shared geometry ---------------------------------------------------------------------
-const boxGeo = new BoxGeometry(0.92, 0.92, 0.92);
-const tileGeo = new BoxGeometry(0.98, 0.12, 0.98);
+const boxGeo = new BoxGeometry(0.89, 0.90, 0.89);
+const tileGeo = new BoxGeometry(0.93, 0.12, 0.93);
 const topGeo = new BoxGeometry(0.5, 0.28, 0.5);
+const unitBox = new BoxGeometry(1, 1, 1);
+const capGeo = new CylinderGeometry(0.15, 0.62, 0.72, 4);
+const springGeo = new TorusGeometry(0.31, 0.045, 5, 16);
 const ringGeo = new RingGeometry(0.3, 0.42, 24);
-const discGeo = new CircleGeometry(0.16, 16);
+const discGeo = new RingGeometry(0.11, 0.17, 20);
 const roundGeos = new Map<string, BufferGeometry>();
 function roundBlock(segs: number, top: boolean): BufferGeometry {
   const k = (top ? "t" : "b") + segs;
   let g = roundGeos.get(k);
   if (!g) {
-    g = top ? new RoundedBoxGeometry(0.5, 0.28, 0.5, segs, 0.05) : new RoundedBoxGeometry(0.92, 0.92, 0.92, segs, 0.07);
+    g = top ? new RoundedBoxGeometry(0.5, 0.28, 0.5, segs, 0.05) : new RoundedBoxGeometry(0.89, 0.90, 0.89, segs, 0.07);
     roundGeos.set(k, g);
   }
   return g;
 }
-const SHARED = new Set<BufferGeometry>([boxGeo, tileGeo, topGeo, ringGeo, discGeo]);
+const SHARED = new Set<BufferGeometry>([boxGeo, tileGeo, topGeo, unitBox, capGeo, springGeo, ringGeo, discGeo]);
 function disposeGroup(g: Object3D): void {
   g.traverse((o) => {
     if (o instanceof Mesh || o instanceof InstancedMesh) {
@@ -226,11 +251,18 @@ function disposeGroup(g: Object3D): void {
 // --- groups --------------------------------------------------------------------------------
 const envGroup = new Group();
 const gameGroup = new Group();
+const terrainGroup = new Group();
 const selectGroup = new Group();
 const fxGroup = new Group();
 
 // --- plot state ----------------------------------------------------------------------------
-interface View { plot: { cols: number; rows: number; maxH: number }; grid: Block[][][]; seed: number }
+interface View {
+  plot: { cols: number; rows: number; maxH: number };
+  grid: Block[][][];
+  seed: number;
+  settlement?: State["settlement"];
+  metalVeins?: boolean;
+}
 let view: View | null = null;
 let blockMeshes: Group[] = [];
 let tiles: Mesh[] = [];
@@ -242,20 +274,39 @@ let crowns: Group[] = [];
 let ripples: Mesh[] = [];
 let clouds: Group | null = null;
 let sky: Mesh | null = null;
+const waterGlints: { mesh: Mesh; across: boolean; phase: number }[] = [];
 
 function cellOrigin(): { x: number; z: number } {
   return { x: -((plotW - 1) * CELL) / 2, z: -((plotH - 1) * CELL) / 2 };
 }
+const PLOT_RIM = 0.53;
+function tileAt(x: number, y: number) { return view?.settlement?.tiles[y]?.[x]; }
+function tileFloor(x: number, y: number): number {
+  if (!view?.settlement) return 0;
+  const depth = tileAt(x, y)?.depth ?? 0;
+  return PLOT_RIM - (depth ? Math.min(0.44, 0.22 + (depth - 1) * 0.11) : 0);
+}
+function stackBase(x: number, y: number): number {
+  return tileAt(x, y)?.structure === "bridge" ? PLOT_RIM + 0.08 : tileFloor(x, y);
+}
 function cellPos(x: number, y: number, h: number, out = new Vector3()): Vector3 {
   const o = cellOrigin();
-  return out.set(o.x + x * CELL, 0.06 + (h + 0.5) * 0.92, o.z + y * CELL);
+  return out.set(o.x + x * CELL, stackBase(x, y) + 0.06 + (h + 0.5) * 0.92, o.z + y * CELL);
+}
+function voxel(group: Group, mat: Material, x: number, y: number, z: number, w: number, h: number, d: number): Mesh {
+  const mesh = new Mesh(unitBox, mat);
+  mesh.position.set(x, y, z);
+  mesh.scale.set(w, h, d);
+  mesh.receiveShadow = true;
+  group.add(mesh);
+  return mesh;
 }
 
 function makeBlockMesh(type: Block, x: number, y: number, h: number): Group {
   const detailed = !!look?.detailed;
   const g = new Group();
   const segs = Math.max(1, BUD.bevel);
-  const m = new Mesh(detailed ? roundBlock(segs, false) : boxGeo, mats[type] ?? mats.stone);
+  const m = new Mesh(type === "cap" ? capGeo : detailed ? roundBlock(segs, false) : boxGeo, mats[type] ?? mats.stone);
   m.castShadow = true; m.receiveShadow = true;
   g.add(m);
   if (type === "plant") {
@@ -266,13 +317,176 @@ function makeBlockMesh(type: Block, x: number, y: number, h: number): Group {
     const cap = new Mesh(detailed ? roundBlock(segs, true) : topGeo, mats.rock);
     cap.position.y = 0.55; cap.castShadow = true;
     g.add(cap);
+  } else if (type === "glass") {
+    // Crisp frosted-edge frame so glass reads as translucent panes on every tier.
+    voxel(g, mats.glassFrame, 0, 0.43, 0, 0.90, 0.045, 0.90);
+    voxel(g, mats.glassFrame, 0, -0.43, 0, 0.90, 0.045, 0.90);
   } else if (type === "rock") {
-    m.scale.set(1 + ((x * 7 + y * 13 + h * 5) % 3) * 0.05, 0.9, 1);
-    m.rotation.y = ((x * 31 + y * 17 + h * 11) % 8) * 0.06;
+    m.scale.set(0.92 + ((x * 7 + y * 13 + h * 5) % 3) * 0.04, 0.78, 0.92);
+    m.rotation.y = ((x * 31 + y * 17 + h * 11) % 8) * 0.18 + 0.25;
+    const crag = voxel(g, mats.tileRock, 0.08, 0.34, -0.06, 0.52, 0.24, 0.48);
+    crag.rotation.y = 0.65;
+    crag.castShadow = true;
+  } else if (type === "metal") {
+    voxel(g, mats.rock, 0, 0, 0.457, 0.55, 0.1, 0.038);
+    voxel(g, mats.rock, 0.457, 0, 0, 0.038, 0.1, 0.55);
+    voxel(g, mats.stone, 0, 0.457, 0, 0.57, 0.038, 0.57);
+  } else if (type === "cap") {
+    m.rotation.y = PI / 4;
+    voxel(g, mats.metal, 0, -0.39, 0, 0.9, 0.14, 0.9).castShadow = true;
   }
   cellPos(x, y, h, g.position);
   g.userData = { x, y, h, type };
   return g;
+}
+
+// --- settlement terrain -------------------------------------------------------------------
+function waterRunsAcross(x: number, y: number): boolean {
+  const channel = (cx: number, cy: number): number => {
+    const adj = tileAt(cx, cy);
+    return adj?.wet ? 2 : adj?.depth ? 1 : 0;
+  };
+  return channel(x - 1, y) + channel(x + 1, y) >= channel(x, y - 1) + channel(x, y + 1);
+}
+
+function drawStructure(group: Group, x: number, y: number, floor: number, structure: "dam" | "bridge"): void {
+  const build = new Group();
+  if (!waterRunsAcross(x, y)) build.rotation.y = PI / 2;
+  group.add(build);
+  if (structure === "dam") {
+    const top = PLOT_RIM + 0.2;
+    voxel(build, mats.dam, 0, (top + floor) / 2, 0, 0.26, top - floor, 0.93).castShadow = true;
+    for (const z of [-0.34, 0, 0.34]) {
+      voxel(build, mats.metal, 0, top - 0.08, z, 0.32, 0.16, 0.07);
+    }
+    return;
+  }
+  for (const z of [-0.43, -0.26, -0.09, 0.09, 0.26, 0.43]) {
+    voxel(build, mats.wood, 0, PLOT_RIM + 0.1, z, 0.82, 0.085, 0.15).castShadow = true;
+  }
+  for (const px of [-0.39, 0.39]) {
+    voxel(build, mats.dam, px, PLOT_RIM + 0.25, 0, 0.05, 0.055, 1.04);
+    for (const pz of [-0.44, 0.44]) voxel(build, mats.dam, px, PLOT_RIM + 0.19, pz, 0.075, 0.21, 0.075);
+  }
+}
+
+const CROP_HEIGHT = [0.105, 0.23, 0.34];
+
+function drawBed(group: Group, surface: number, growth: number | null): void {
+  for (const px of [-0.41, 0.41]) {
+    for (const pz of [-0.41, 0.41]) voxel(group, mats.bedEdge, px, surface + 0.03, pz, 0.12, 0.05, 0.12);
+  }
+  if (growth === null) return;
+  const height = CROP_HEIGHT[Math.min(growth, 2)]!;
+  const stalkMat = growth >= 2 ? mats.grain : mats.seed;
+  for (const [px, pz] of [[-0.24, -0.21], [0.2, -0.21], [-0.04, 0.23]] as const) {
+    voxel(group, mats.seed, px, surface + height / 2, pz, 0.06, height, 0.06);
+    const leaves = voxel(group, stalkMat, px, surface + height, pz, 0.14, 0.09 + 0.02 * growth, 0.14);
+    leaves.rotation.y = PI / 4;
+  }
+}
+
+function drawRoomSign(group: Group, room: "hut" | "store" | "stair", height: number, occupied: boolean): void {
+  const sign = new Group();
+  sign.position.set(0.28, height + 0.06, 0.27);
+  voxel(sign, mats.roomSign, 0, 0.1, 0, 0.1, 0.2, 0.1);
+  if (room === "hut") {
+    voxel(sign, mats.face, 0, 0.23, 0, 0.24, 0.16, 0.24);
+    const roof = new Mesh(capGeo, mats.cap);
+    roof.position.y = 0.332;
+    roof.scale.setScalar(0.24);
+    roof.rotation.y = PI / 4;
+    sign.add(roof);
+    if (occupied) {
+      const heart = new Group();
+      heart.position.y = 0.47;
+      heart.rotation.x = -0.6;
+      const middle = voxel(heart, mats.heart, 0, 0, 0, 0.15, 0.15, 0.04);
+      middle.rotation.z = PI / 4;
+      for (const px of [-0.064, 0.064]) voxel(heart, mats.heart, px, 0.06, 0, 0.12, 0.12, 0.04);
+      sign.add(heart);
+    }
+  } else if (room === "store") {
+    voxel(sign, mats.wood, 0, 0.26, 0, 0.3, 0.23, 0.24);
+    voxel(sign, mats.metal, 0, 0.29, 0.13, 0.07, 0.12, 0.025);
+  } else {
+    for (let step = 0; step < 3; step++) {
+      voxel(sign, mats.cap, step * 0.085 - 0.085, 0.20 + step * 0.045, 0, 0.09, 0.1 + step * 0.09, 0.2);
+    }
+  }
+  group.add(sign);
+}
+
+function drawHelper(group: Group, height: number): void {
+  const person = new Group();
+  person.position.set(-0.2, height + 0.06, 0);
+  voxel(person, mats.helper, 0, 0.18, 0, 0.19, 0.22, 0.13).castShadow = true;
+  voxel(person, mats.face, 0, 0.35, 0, 0.145, 0.14, 0.14);
+  voxel(person, mats.helper, 0, 0.435, 0, 0.27, 0.05, 0.24);
+  voxel(person, mats.grain, 0, 0.459, 0.062, 0.1, 0.051, 0.065);
+  for (const px of [-0.127, 0.127]) voxel(person, mats.helper, px, 0.18, 0, 0.063, 0.17, 0.082);
+  for (const px of [-0.055, 0.055]) voxel(person, mats.metal, px, 0.055, 0, 0.065, 0.11, 0.07);
+  person.scale.setScalar(1.12);
+  group.add(person);
+}
+
+function arrangeSettlement(state: View): void {
+  terrainGroup.clear();
+  waterGlints.length = 0;
+  const settlement = state.settlement;
+  if (!settlement) return;
+  const origin = cellOrigin();
+  for (let y = 0; y < plotH; y++) for (let x = 0; x < plotW; x++) {
+    const tile = settlement.tiles[y]![x]!;
+    const ground = tiles[y * plotW + x]!;
+    const floor = tileFloor(x, y);
+    const at = new Group();
+    at.position.set(origin.x + x * CELL, 0, origin.z + y * CELL);
+    terrainGroup.add(at);
+
+    ground.position.y = floor;
+    if (state.grid[y]![x]!.includes("rock")) ground.material = mats.tileRock;
+    else if (tile.bed) ground.material = mats.bed;
+    else if (tile.depth) ground.material = tile.depth > 1 ? mats.cutStone : mats.cutSoil;
+    else ground.material = mats.tile;
+    voxel(at, mats.soil, 0, (floor - 0.05) / 2, 0, 0.99, floor + 0.05, 0.99);
+
+    const surface = floor + 0.066;
+    if (tile.wet) {
+      const waterLevel = surface + 0.015;
+      voxel(at, tile.bed ? mats.irrigatedBed : mats.channel, 0, waterLevel, 0, 0.994, 0.025, 0.994);
+      for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
+        const next = tileAt(x + dx, y + dy);
+        if (!next?.wet) continue;
+        const level = tileFloor(x + dx, y + dy) + 0.081;
+        const stepH = Math.abs(level - waterLevel);
+        if (stepH <= 0.01) continue;
+        voxel(at, mats.channel, dx * 0.5, (level + waterLevel) / 2, dy * 0.5,
+          dx ? 0.023 : 0.98, stepH + 0.012, dy ? 0.023 : 0.98);
+      }
+      const across = waterRunsAcross(x, y);
+      const mesh = voxel(at, mats.waterGlint, 0.14, surface + 0.033, -0.09, 0.38, 0.012, 0.026);
+      mesh.noAO = true;
+      if (!across) mesh.rotation.y = PI / 2;
+      waterGlints.push({ mesh, across, phase: (x + y * 2) * 1.32 });
+    } else if (state.metalVeins && tile.depth > 1 && (tile.minedDepth ?? 0) < tile.depth && !state.grid[y]![x]!.length) {
+      const main = voxel(at, mats.metal, -0.12, surface + 0.055, 0.08, 0.24, 0.1, 0.15);
+      const chip = voxel(at, mats.metal, 0.12, surface + 0.04, -0.13, 0.12, 0.076, 0.12);
+      main.rotation.y = -0.3;
+      chip.rotation.y = 0.36;
+    }
+    if (tile.spring) {
+      const ring = new Mesh(springGeo, tile.wet ? mats.waterGlint : mats.cutStone);
+      ring.rotation.x = -PI / 2;
+      ring.position.y = surface + 0.053;
+      at.add(ring);
+    }
+    if (tile.bed || tile.crop) drawBed(at, surface + (tile.wet ? 0.027 : 0), tile.crop?.growth ?? null);
+    if (tile.structure) drawStructure(at, x, y, floor, tile.structure);
+    const height = stackBase(x, y) + state.grid[y]![x]!.length * 0.92;
+    if (tile.room) drawRoomSign(at, tile.room, height, !!tile.occupied);
+    if (settlement.lastOrder?.x === x && settlement.lastOrder.y === y) drawHelper(at, height);
+  }
 }
 
 // --- environment (seeded decor) ----------------------------------------------------------------
@@ -289,7 +503,7 @@ function buildDecor(seed: number): void {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const ground = new Mesh(new CylinderGeometry(16, 18, 1.2, detailed ? 48 : 28), mats.ground);
+  const ground = new Mesh(new CylinderGeometry(24, 26, 1.2, detailed ? 48 : 32), mats.ground);
   ground.position.y = -0.75; ground.receiveShadow = true;
   decorGroup.add(ground);
   const soil = new Mesh(new BoxGeometry(plotW + 1.2, 0.5, plotH + 1.2), mats.soil);
@@ -301,10 +515,14 @@ function buildDecor(seed: number): void {
   pond.position.copy(pondPos);
   pond.receiveShadow = true;
   decorGroup.add(pond);
+  const rim = new Mesh(new TorusGeometry(2.25, 0.17, 6, 32), mats.rock);
+  rim.rotation.x = -PI / 2; rim.position.copy(pondPos); rim.position.y = -0.1;
+  decorGroup.add(rim);
+  const sheen = new Mesh(new RingGeometry(1.45, 1.56, 28), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }));
+  sheen.rotation.x = -PI / 2; sheen.position.copy(pondPos); sheen.position.y = -0.105;
+  sheen.noAO = true;
+  decorGroup.add(sheen);
   if (detailed) {
-    const rim = new Mesh(new TorusGeometry(2.25, 0.16, 6, 32), mats.rock);
-    rim.rotation.x = -PI / 2; rim.position.copy(pondPos); rim.position.y = -0.1;
-    decorGroup.add(rim);
     for (let i = 0; i < 3; i++) {
       const r = new Mesh(new RingGeometry(0.9, 0.96, 32), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
       r.rotation.x = -PI / 2; r.position.copy(pondPos); r.position.y = -0.1;
@@ -317,11 +535,15 @@ function buildDecor(seed: number): void {
   const trunkGeo = new CylinderGeometry(0.12, 0.18, 0.9, 6);
   const crownGeo = new ConeGeometry(0.65, 1.4, 7);
   const crownGeo2 = new ConeGeometry(0.5, 1.0, 7);
-  const nTrees = detailed ? 14 : 5;
+  const nTrees = detailed ? 16 : 10;
   const castTrees = !!look && look.shadows > 0;
+  const clearX = plotW / 2 + 1.4, clearZ = plotH / 2 + 1.4;
   for (let i = 0; i < nTrees; i++) {
-    const a = rnd() * PI * 2;
-    const r = 6.5 + rnd() * 6;
+    const a = (i / nTrees) * PI * 2 + (rnd() - 0.5) * 0.45;
+    // Frame the valley closer around the plot so pine trees are visible in both phone and desktop views.
+    const r = (i < 6 ? 4.8 + rnd() * 2.4 : 7.2 + rnd() * 4.5);
+    const tx = Math.cos(a) * r, tz = Math.sin(a) * r;
+    if ((Math.abs(tx) < clearX && Math.abs(tz) < clearZ) || Math.hypot(tx - pondPos.x, tz - pondPos.z) < 2.7) continue;
     const t = new Group();
     const trunk = new Mesh(trunkGeo, mats.trunk);
     trunk.position.y = 0.4; trunk.castShadow = castTrees;
@@ -329,49 +551,48 @@ function buildDecor(seed: number): void {
     const c1 = new Mesh(crownGeo, mats.crown);
     c1.position.y = 0.6; c1.castShadow = castTrees;
     crown.add(c1);
-    if (detailed) {
-      const c2 = new Mesh(crownGeo2, mats.crown);
-      c2.position.y = 1.25; c2.castShadow = castTrees;
-      crown.add(c2);
-    }
+    const c2 = new Mesh(crownGeo2, mats.crown);
+    c2.position.y = 1.25; c2.castShadow = castTrees;
+    crown.add(c2);
     crown.position.y = 0.9;
     crown.userData.phase = rnd() * PI * 2;
     crowns.push(crown);
     t.add(trunk, crown);
-    t.scale.setScalar(0.8 + rnd() * 0.7);
-    t.position.set(Math.cos(a) * r, -0.2, Math.sin(a) * r);
+    t.scale.setScalar(0.8 + rnd() * 0.65);
+    t.position.set(tx, -0.2, tz);
     decorGroup.add(t);
   }
-  if (detailed) {
+  {
     // wildflowers (one instanced draw) and pebbles scattered around the plot
-    const nF = 90;
-    const flowers = new InstancedMesh(new BoxGeometry(0.12, 0.12, 0.12), mats.flower, nF);
+    const nF = detailed ? 90 : 42;
+    const flowers = new InstancedMesh(new BoxGeometry(0.14, 0.14, 0.14), mats.flower, nF);
     const m4 = new Matrix4(), col = new Color();
     const FLOWER = [0xd9b93a, 0xd0607a, 0x8a6fd0, 0xe08a3a, 0xc9c0e8];
-    const clearX = plotW / 2 + 1.2, clearZ = plotH / 2 + 1.2;
+    const fClearX = plotW / 2 + 1.0, fClearZ = plotH / 2 + 1.0;
     for (let i = 0; i < nF; i++) {
       let x: number, z: number;
-      do { x = (rnd() - 0.5) * 22; z = (rnd() - 0.5) * 22; }
-      while ((Math.abs(x) < clearX && Math.abs(z) < clearZ) || Math.hypot(x - pondPos.x, z - pondPos.z) < 2.6 || Math.hypot(x, z) > 14.5);
+      do { x = (rnd() - 0.5) * 18; z = (rnd() - 0.5) * 18; }
+      while ((Math.abs(x) < fClearX && Math.abs(z) < fClearZ) || Math.hypot(x - pondPos.x, z - pondPos.z) < 2.6 || Math.hypot(x, z) > 13.5);
       m4.makeScale(1, 0.6, 1).setPosition(x, -0.12, z);
       flowers.setMatrixAt(i, m4);
       flowers.setColorAt(i, col.setHex(FLOWER[i % FLOWER.length]!));
     }
     decorGroup.add(flowers);
-    for (let i = 0; i < 10; i++) {
+    const nPeb = detailed ? 10 : 6;
+    for (let i = 0; i < nPeb; i++) {
       let x: number, z: number;
-      do { x = (rnd() - 0.5) * 20; z = (rnd() - 0.5) * 20; }
-      while ((Math.abs(x) < clearX && Math.abs(z) < clearZ) || Math.hypot(x - pondPos.x, z - pondPos.z) < 2.6);
+      do { x = (rnd() - 0.5) * 16; z = (rnd() - 0.5) * 16; }
+      while ((Math.abs(x) < fClearX && Math.abs(z) < fClearZ) || Math.hypot(x - pondPos.x, z - pondPos.z) < 2.6);
       const p = new Mesh(new SphereGeometry(0.18 + rnd() * 0.22, 5, 3), mats.rock);
       p.position.set(x, -0.1, z); p.rotation.set(rnd() * 3, rnd() * 3, 0);
       p.castShadow = castTrees; p.receiveShadow = true;
       decorGroup.add(p);
     }
   }
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * PI * 2 + rnd();
-    const hill = new Mesh(new ConeGeometry(4 + rnd() * 3, 3 + rnd() * 2, 7), mats.hill);
-    hill.position.set(Math.cos(a) * 22, -0.5, Math.sin(a) * 22);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * PI * 2 + rnd() * 0.35;
+    const hill = new Mesh(new ConeGeometry(4.2 + rnd() * 3, 3.2 + rnd() * 2.2, 7), mats.hill);
+    hill.position.set(Math.cos(a) * 18.5, -0.4, Math.sin(a) * 18.5);
     decorGroup.add(hill);
   }
   envGroup.add(decorGroup);
@@ -395,14 +616,15 @@ fn fragment(f: Fragment) -> vec4f {
 function buildSky(): void {
   if (sky) { envGroup.remove(sky); sky.geometry.dispose(); sky.material.dispose(); sky = null; }
   if (clouds) { envGroup.remove(clouds); disposeGroup(clouds); clouds = null; }
-  if (!look?.detailed) return;
-  sky = new Mesh(new SphereGeometry(90, 32, 16), new ShaderMaterial({
+  const detailed = !!look?.detailed;
+  sky = new Mesh(new SphereGeometry(90, detailed ? 32 : 16, detailed ? 16 : 10), new ShaderMaterial({
     uniforms: skyUniforms, fragmentShader: SKY_FRAGMENT, side: BackSide, depthWrite: false, fog: false,
   }));
   sky.renderOrder = -1;
   sky.frustumCulled = false;
   sky.noAO = true;
   envGroup.add(sky);
+  if (!detailed) return;
   clouds = new Group();
   const puff = new SphereGeometry(1, 8, 6);
   const n = BUD.clouds;
@@ -465,7 +687,10 @@ function applyAtmosphere(): void {
   const dim = weather === "rain" ? 0.45 : weather === "cloud" ? 0.7 : 1;
   sun.intensity = 2.4 * palette.sunInt * dim;
   sun.color.set(palette.sun);
-  hemi.intensity = hemiBase * (weather === "rain" ? 0.7 : 1);
+  hemi.color.set(palette.horizon).lerp(new Color(0xffffff), 0.35);
+  hemi.groundColor.set(palette.soil).lerp(new Color(palette.ground), 0.5);
+  const darkBoost = palette.sunInt < 1 ? 1.25 : 1;
+  hemi.intensity = hemiBase * darkBoost * (weather === "rain" ? 0.78 : 1);
   const fogC = new Color(palette.fog).multiplyScalar(weather === "sun" ? 1 : 0.85);
   scene.fog = new Fog(fogC, 26, 60);
   const bg = new Color(palette.sky).lerp(fogC, weather === "sun" ? 0.15 : 0.55);
@@ -489,7 +714,17 @@ ghostMesh.visible = false;
 ghostMesh.noAO = true;
 const targetDiscs: Mesh[] = [];
 
-/** Glowing discs on the legal target columns (h = the column's height). */
+function targetTop(x: number, y: number, h: number): number {
+  const tile = tileAt(x, y);
+  const base = stackBase(x, y) + h * 0.92;
+  if (h || !tile) return base + 0.06;
+  if (tile.structure === "dam") return PLOT_RIM + 0.23;
+  if (tile.structure === "bridge") return PLOT_RIM + 0.2;
+  if (tile.crop) return base + (tile.wet ? 0.1 : 0.06) + CROP_HEIGHT[Math.min(tile.crop.growth, 2)]! + 0.064;
+  return base + (tile.wet ? 0.1 : 0.06);
+}
+
+/** Subtle target rings on the legal target columns (h = the column's height). */
 export function highlightTargets(cells: { x: number; y: number; h: number }[], block: Block | null): void {
   for (const d of targetDiscs) selectGroup.remove(d);
   targetDiscs.length = 0;
@@ -497,7 +732,8 @@ export function highlightTargets(cells: { x: number; y: number; h: number }[], b
   for (const c of cells) {
     const d = new Mesh(discGeo, mats.markerOk);
     d.rotation.x = -PI / 2;
-    d.position.set(o.x + c.x * CELL, 0.13 + c.h * 0.92, o.z + c.y * CELL);
+    d.position.set(o.x + c.x * CELL, 0.07 + targetTop(c.x, c.y, c.h), o.z + c.y * CELL);
+    if (c.h > 0) d.scale.setScalar(0.68);
     d.noAO = true;
     targetDiscs.push(d);
     selectGroup.add(d);
@@ -505,15 +741,18 @@ export function highlightTargets(cells: { x: number; y: number; h: number }[], b
   ghostMat.color.setHex(block ? 0x9fff9f : 0xffffff);
 }
 /** The ghost block at a column's next height (green legal, red not), or none. */
-export function ghost(x: number | null, y = 0, h = 0, valid = true): void {
+export function ghost(x: number | null, y = 0, h = 0, valid = true, markerOnly = false): void {
   if (x == null) { ghostMesh.visible = false; marker.visible = false; return; }
-  ghostMesh.visible = true;
-  cellPos(x, y, h, ghostMesh.position);
-  ghostMat.color.setHex(valid ? 0x9fff9f : 0xff8a7a);
+  ghostMesh.visible = !markerOnly;
+  if (!markerOnly) {
+    cellPos(x, y, h, ghostMesh.position);
+    ghostMat.color.setHex(valid ? 0x9fff9f : 0xff8a7a);
+  }
   marker.visible = true;
   marker.material = valid ? mats.markerHover : mats.markerBad;
   const o = cellOrigin();
-  marker.position.set(o.x + x * CELL, 0.14, o.z + y * CELL);
+  const floor = view?.settlement ? targetTop(x, y, markerOnly ? h : 0) + 0.08 : 0.14;
+  marker.position.set(o.x + x * CELL, floor, o.z + y * CELL);
 }
 
 // --- camera (spring, interruptible) ---------------------------------------------------------------
@@ -529,7 +768,8 @@ let introDone = false;
 function fitDistance(theta: number, phi: number): number {
   const freeW = Math.max(0.3, free.r - free.l - 0.04);
   const freeH = Math.max(0.3, free.b - free.t - 0.04);
-  const hw = plotW / 2 + 0.6, hd = plotH / 2 + 0.6, top = Math.max(2.5, maxH);
+  const hw = plotW / 2 + 0.6, hd = plotH / 2 + 0.6;
+  const top = Math.max(2.5, maxH) + (view?.settlement ? PLOT_RIM : 0);
   const tanV = Math.tan((camera.fov * PI) / 180 / 2);
   const tanH = tanV * (winW / Math.max(1, winH));
   const dirCam = new Vector3(Math.sin(theta) * Math.cos(phi), Math.sin(phi), Math.cos(theta) * Math.cos(phi));
@@ -593,8 +833,9 @@ export function pick(px: number, py: number): { x: number; y: number } | null {
   let best: { x: number; y: number } | null = null, bestT = Infinity;
   for (let y = 0; y < plotH; y++) for (let x = 0; x < plotW; x++) {
     const cx = org.x + x * CELL, cz = org.z + y * CELL;
-    const top = 0.06 + view.grid[y]![x]!.length * 0.92;
-    const lo = [cx - 0.49, -0.06, cz - 0.49], hi = [cx + 0.49, Math.max(0.06, top), cz + 0.49];
+    const floor = tileFloor(x, y);
+    const top = Math.max(targetTop(x, y, view.grid[y]![x]!.length), tileAt(x, y)?.structure === "bridge" ? PLOT_RIM + 0.29 : floor);
+    const lo = [cx - 0.49, floor - 0.06, cz - 0.49], hi = [cx + 0.49, top, cz + 0.49];
     let t0 = 0, t1 = Infinity;
     const oa = [o.x, o.y, o.z], da = [d.x, d.y, d.z];
     let hit = true;
@@ -611,10 +852,24 @@ export function pick(px: number, py: number): { x: number; y: number } | null {
 }
 
 // --- state rebuild ---------------------------------------------------------------------------------
-let flashes: { x: number; y: number; h: number; t: number }[] = [];
+let flashes: { x: number; y: number; h: number; baseY: number; t: number; ring: Mesh }[] = [];
+function clearFlashes(): void {
+  for (const f of flashes) { fxGroup.remove(f.ring); (f.ring.material as Material).dispose(); }
+  flashes = [];
+}
+function spawnFlash(x: number, y: number, h: number): void {
+  const o = cellOrigin();
+  const ring = new Mesh(ringGeo, mats.pulseGold.clone());
+  ring.rotation.x = -PI / 2;
+  ring.position.set(o.x + x * CELL, targetTop(x, y, h) + 0.09, o.z + y * CELL);
+  ring.noAO = true;
+  fxGroup.add(ring);
+  flashes.push({ x, y, h, baseY: cellPos(x, y, h).y, t: 0, ring });
+}
 function setup(): void {
   built = true;
   scene.add(hemi, sun, sun.target, envGroup, gameGroup, selectGroup, fxGroup);
+  gameGroup.add(terrainGroup);
   selectGroup.add(marker, ghostMesh);
   renderer.camera = camera;
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -626,8 +881,9 @@ export function setState(state: View, opts: { events?: RulesEvent[]; showcase?: 
   if (!built) setup();
   const wasShowcase = showcase;
   showcase = !!opts.showcase;
+  const priorTerrain = view?.settlement;
   const rebuild = !!opts.force || wasShowcase !== showcase || !view || view.plot.cols !== state.plot.cols ||
-    view.plot.rows !== state.plot.rows || decorSeed !== state.seed;
+    view.plot.rows !== state.plot.rows || decorSeed !== state.seed || !!priorTerrain !== !!state.settlement;
   view = state;
   plotW = state.plot.cols; plotH = state.plot.rows; maxH = state.plot.maxH;
   decorSeed = state.seed;
@@ -649,6 +905,7 @@ export function setState(state: View, opts: { events?: RulesEvent[]; showcase?: 
       camCur.dist = camTarget.dist;
     }
   }
+  if (rebuild || priorTerrain !== state.settlement) arrangeSettlement(state);
   for (const g of blockMeshes) gameGroup.remove(g);
   blockMeshes = [];
   for (let y = 0; y < plotH; y++) for (let x = 0; x < plotW; x++) {
@@ -661,13 +918,19 @@ export function setState(state: View, opts: { events?: RulesEvent[]; showcase?: 
   }
   if (!reducedMotion && opts.events) {
     for (const e of opts.events) {
-      if ((e.type === "place" || e.type === "remove") && e.x != null) flashes.push({ x: e.x, y: e.y!, h: e.type === "place" ? (e.h ?? 1) - 1 : (e.h ?? 0), t: 0 });
+      if ((e.type === "place" || e.type === "remove") && e.x != null) {
+        spawnFlash(e.x, e.y!, e.type === "place" ? (e.h ?? 1) - 1 : (e.h ?? 0));
+      }
     }
   }
 }
 /** The game's state as a plot view. */
 export function show(state: State, events?: RulesEvent[], keepCamera = true): void {
-  setState({ plot: state.cfg.plot, grid: state.grid, seed: state.seed }, { events: events ?? [], keepCamera });
+  setState({
+    plot: state.cfg.plot, grid: state.grid, seed: state.seed,
+    settlement: state.settlement,
+    metalVeins: !!state.cfg.settlement && state.cfg.blocks.includes("metal"),
+  }, { events: events ?? [], keepCamera });
 }
 /** The title screen's showcase: a small finished homestead that slowly turns. */
 export function showShowcase(): void {
@@ -693,7 +956,7 @@ export function setWeather(w: Weather): void { weather = w; applyAtmosphere(); }
 export function setReducedMotion(on: boolean): void { reducedMotion = on; }
 /** Settle every animation now (the S key). */
 export function skipAnimations(): void {
-  flashes = [];
+  clearFlashes();
   camCur.theta = camTarget.theta; camCur.phi = camTarget.phi; camCur.dist = camTarget.dist;
 }
 
@@ -726,7 +989,10 @@ export function applyLook(next: Look): void {
   renderer.shadowMap.type = PCFSoftShadowMap;
   sun.castShadow = shadows;
   // Since minor 23 the engine keeps the game's mapSize whatever the level, so the level's size is set here.
-  if (shadows) sun.shadow.mapSize = next.shadows;
+  if (shadows) {
+    sun.shadow.mapSize = next.shadows;
+    sun.shadow.penumbra = next.preset === "high" || next.preset === "ultra" ? { angle: 0.65, maxRadius: 0.6 } : null;
+  }
   if (next.reflections) {
     buildEnvironment();
     scene.environment = envTex;
@@ -782,15 +1048,36 @@ export function frame(dtRaw: number): void {
   sun.target.position.set(0, 0, 0);
   sun.position.copy(SUN_DIR).multiplyScalar(20);
 
-  // placement pops: a brief scale pop on the affected column top
+  // placement drop-in bounce and expanding golden confirmation ring
   for (let i = flashes.length - 1; i >= 0; i--) {
     const f = flashes[i]!;
     f.t += dt;
+    const u = Math.min(1, f.t / 0.24);
     const m = blockMeshes.find((g) => g.userData.x === f.x && g.userData.y === f.y && g.userData.h === f.h);
-    if (m) m.scale.setScalar(f.t < 0.25 ? 1 + Math.max(0, 0.25 * (1 - f.t / 0.25)) : 1);
-    if (f.t > 0.3) flashes.splice(i, 1);
+    if (m) {
+      const drop = (1 - u) * (1 - u) * 0.34;
+      const bounce = u < 1 ? Math.sin(u * PI) * 0.14 : 0;
+      m.position.y = f.baseY + drop;
+      m.scale.set(1 + bounce * 0.7, 1 - bounce * 0.4 + (1 - u) * 0.12, 1 + bounce * 0.7);
+      if (u >= 1) m.scale.setScalar(1);
+    }
+    const ru = Math.min(1, f.t / 0.36);
+    f.ring.scale.setScalar(0.65 + ru * 1.15);
+    (f.ring.material as Material).opacity = 0.85 * (1 - ru);
+    if (f.t > 0.38) {
+      fxGroup.remove(f.ring);
+      (f.ring.material as Material).dispose();
+      flashes.splice(i, 1);
+    }
   }
   // ambient scenery (animated levels; frozen under reduced motion)
+  if (moving) {
+    for (const { mesh, across, phase } of waterGlints) {
+      const offset = Math.sin(clock * 1.45 + phase) * 0.18;
+      mesh.position.x = across ? offset : 0.14;
+      mesh.position.z = across ? -0.09 : offset;
+    }
+  }
   if (look.animated && moving) {
     const gust = weather === "rain" ? 2.2 : weather === "cloud" ? 1.4 : 1;
     for (const c of crowns) {

@@ -233,6 +233,24 @@
       },
       "radius": 4
     },
+    ".sw-metal": {
+      "background": "#a6bec5",
+      "border": {
+        "width": 1,
+        "color": "#00000073",
+        "style": "solid"
+      },
+      "radius": 4
+    },
+    ".sw-cap": {
+      "background": "#ead394",
+      "border": {
+        "width": 1,
+        "color": "#00000073",
+        "style": "solid"
+      },
+      "radius": 4
+    },
     ".sw-hv-wood": {
       "background": "#b7791f",
       "border": {
@@ -280,6 +298,24 @@
     },
     ".sw-hv-rock": {
       "background": "#6b6560",
+      "border": {
+        "width": 1,
+        "color": "#00000073",
+        "style": "solid"
+      },
+      "radius": 4
+    },
+    ".sw-hv-metal": {
+      "background": "#f0fbff",
+      "border": {
+        "width": 1,
+        "color": "#00000073",
+        "style": "solid"
+      },
+      "radius": 4
+    },
+    ".sw-hv-cap": {
+      "background": "#ffed00",
       "border": {
         "width": 1,
         "color": "#00000073",

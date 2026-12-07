@@ -1,0 +1,38 @@
+# viewport 390x844
+# Open a Settlement plot and tap the rendered channel tiles in top view.
+until 400 Blockstead
+frames 40
+touch =Settlement
+until 120 First Waterway
+touch =First Waterway
+until 120 =Start
+touch =Start
+until 120 Tool: Build dam
+touch =Tools
+until 120 =Dig channel
+key Escape 2
+until 120 Tool: Build dam
+touch =Top
+frames 55
+save waterway-start
+touch 163 430
+until 120 Build dams — 1/1
+touch =Tools
+until 120 =Dig channel
+touch =Dig channel
+until 120 Tool: Dig channel
+frames 55
+touch 225 420
+until 120 Moves 2/12
+touch 262 447
+until 120 Water beds — 1/1
+save waterway-flowing
+touch =Tools
+until 120 =Build bridge
+touch =Build bridge
+until 120 Tool: Build bridge
+frames 55
+touch 225 420
+until 120 Settlement complete!
+expect First Waterway — every goal met in 4 moves.
+save waterway-clear

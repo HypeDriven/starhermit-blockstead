@@ -15,29 +15,47 @@ import { installLocalStorage } from "starhermit:storage";
 import { loadClassic } from "starhermit:script";
 
 installLocalStorage();
-for (const f of ["js/rng.js", "js/rules.js", "js/content.js", "js/session.js", "js/store.js", "js/migrate.js"]) loadClassic(f);
+for (const f of ["js/rng.js", "js/settlement.js", "js/rules.js", "js/content.js", "js/session.js", "js/store.js", "js/migrate.js"]) loadClassic(f);
 
 // -- The shapes this client reads -------------------------------------------------
-export type Block = "wood" | "stone" | "glass" | "plant" | "lamp" | "rock";
-export type Goal = { kind: "count"; type: Block; n: number } | { kind: "height"; n: number } | { kind: "columns"; h: number; n: number };
+export type Block = "wood" | "stone" | "glass" | "plant" | "lamp" | "rock" | "metal" | "cap";
+export type Room = "hut" | "store" | "stair";
+export type SettlementTool = "dig" | "dam" | "bridge" | "plant-crop" | "harvest" | "store-water" | "release-water" |
+  "mine" | "mark-room" | "stamp" | "helper-place" | "helper-gather";
+interface Cell { x: number; y: number }
+interface SettlementCfg {
+  spring?: Cell; beds?: Cell[]; dryAfter?: number; depth?: number; blueprints?: Room[]; helpers?: number;
+  tools?: SettlementTool[]; dug?: (Cell & { depth?: number })[];
+}
+export interface SettlementTile {
+  depth: number; minedDepth?: number; wet: boolean; spring: boolean; bed: boolean; occupied: boolean; structure: "dam" | "bridge" | null;
+  crop: { growth: number } | null; room: Room | null;
+}
+interface SettlementState {
+  tiles: SettlementTile[][]; storedWater: number; harvests: number; hearts: number; orders: number; metalMined: number;
+  lastOrder?: Cell | null; dry?: boolean; flowTurns?: number;
+}
+type SettlementGoal = "water" | "dam" | "bridge" | "harvest" | "metal" | "room" | "heart" | "monument" | "helper";
+export type Goal = { kind: "count"; type: Block; n: number } | { kind: "height"; n: number } |
+  { kind: "columns"; h: number; n: number } | { kind: SettlementGoal; n: number; option?: Room | "after-dry"; h?: number };
 export interface Mechanics { undo?: boolean; hint?: boolean; remove?: boolean }
 export interface Cfg {
   id: string; version: number; kind: string; name: string; seed: number; date?: string; index?: number;
   plot: { cols: number; rows: number; maxH: number };
   blocks: Block[]; start: Partial<Record<Block, number>>; gather: Partial<Record<Block, [number, number]>>;
   goals: Goal[]; rocks: number; moveLimit: number; par: { moves: number } | null;
-  mechanics: Mechanics; endless: boolean; theme?: string; intro?: string; mastery?: boolean;
+  mechanics: Mechanics; endless: boolean; theme?: string; intro?: string; mastery?: boolean; settlement?: SettlementCfg;
 }
 export interface Score { place: number; goal: number; win: number; stock: number; par: number; removePenalty: number; waves: number; total: number }
 export interface Terminal { reason: string; won: boolean }
-export interface RulesEvent { type: string; block?: Block; x?: number; y?: number; h?: number; gains?: Record<string, number>; goal?: Goal; wave?: number; index?: number }
+export interface RulesEvent { type: string; block?: Block; x?: number; y?: number; h?: number; gains?: Record<string, number>; goal?: Goal; wave?: number; index?: number; option?: Room }
 export interface State {
   v: number; cfg: Cfg; seed: number; tick: number; moves: number; grid: Block[][][]; inv: Partial<Record<Block, number>>;
   gathered: number; placed: number; removed: number; wave: number; goalsDone: boolean[]; score: Score;
-  elapsedMs: number; terminal: Terminal | null; events: RulesEvent[];
+  elapsedMs: number; terminal: Terminal | null; events: RulesEvent[]; settlement?: SettlementState;
 }
-export interface Command { type: string; x?: number; y?: number; block?: Block; id?: string; atMs?: number }
-export interface Hint { type: string; x?: number; y?: number; block?: Block; why?: string; goal?: number }
+export interface Command { type: string; x?: number; y?: number; block?: Block; id?: string; atMs?: number; option?: Room }
+export interface Hint { type: string; x?: number; y?: number; block?: Block; why?: string; goal?: number; option?: Room }
 export interface Session {
   cfg: Cfg; state: State; initialHash: number; log: Command[]; hashes: { n: number; hash: number }[];
   undoStack: unknown[]; invalid: number; seq: number; terminal: Terminal | null;
@@ -66,8 +84,13 @@ export interface RngStream { next(): number; range(lo: number, hi: number): numb
 interface RulesApi {
   INVALID: Record<string, string>;
   TOPPERS: Record<string, boolean>;
+  SETTLEMENT_TOOLS: SettlementTool[];
+  BLUEPRINTS: Record<Room, { cells: (Cell & { blocks: Block[] })[]; cost: Partial<Record<Block, number>> }>;
   checkPlace(s: State, x: number, y: number, block: Block): string | null;
   checkRemove(s: State, x: number, y: number): string | null;
+  checkGather(s: State): string | null;
+  checkAction(s: State, cmd: Command): string | null;
+  legalActions(s: State): Command[];
   legalTargets(s: State, block: Block): { x: number; y: number }[];
   hint(s: State): Hint | null;
   goalProgress(s: State, g: Goal): { have: number; need: number; done: boolean };
@@ -79,6 +102,7 @@ interface RulesApi {
 }
 interface SessionApi {
   createSession(cfg: Cfg): Session;
+  restoreSession(cfg: Cfg, commands: Command[], invalid?: number): Session | null;
   execute(s: Session, fields: Command, atMs?: number): ExecResult;
   canUndo(s: Session): boolean;
   undo(s: Session): { ok: boolean; state?: State };
@@ -87,7 +111,7 @@ interface SessionApi {
 interface ContentApi {
   CONTENT_VERSION: number;
   BLOCKS: Record<Block, { label: string; color: number; colorHC: number }>;
-  THEMES: Theme[]; JOURNEY: Cfg[]; CHALLENGES: Cfg[]; PRACTICE: Cfg[]; SCORE_CHASE: Cfg;
+  THEMES: Theme[]; JOURNEY: Cfg[]; CHALLENGES: Cfg[]; PRACTICE: Cfg[]; SETTLEMENT: Cfg[]; SCORE_CHASE: Cfg;
   ACHIEVEMENTS: Achievement[];
   dailyConfig(date: string): Cfg;
   utcDateString(nowMs?: number): string;

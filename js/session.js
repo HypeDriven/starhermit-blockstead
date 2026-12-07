@@ -36,7 +36,7 @@
       ? Math.floor(performance.now()) : Date.now();
   }
 
-  // Execute one command. Fields: {type, x?, y?, block?, id?}.
+  // Execute one command. Fields: {type, x?, y?, block?, option?, id?}.
   // Returns {ok, reason?, events, state}. Duplicate command ids are
   // rejected idempotently: the stored result is replayed, state untouched.
   function execute(session, fields, atMs) {
@@ -57,6 +57,7 @@
     if (fields.x != null) cmd.x = fields.x;
     if (fields.y != null) cmd.y = fields.y;
     if (fields.block != null) cmd.block = fields.block;
+    if (fields.option != null) cmd.option = fields.option;
     cmd.id = (typeof fields.id === 'string' && fields.id) ? fields.id
       : 'c' + (++s.seq) + '-' + (s.cfg.seed >>> 0).toString(36);
     cmd.atMs = (typeof atMs === 'number') ? atMs : nowMs();
@@ -100,6 +101,21 @@
     session.log.length = snap.logLen;
     session.hashes = session.hashes.filter(function (h) { return h.n <= snap.logLen; });
     return { ok: true, state: session.state };
+  }
+
+  function restoreSession(cfg, commands, invalid) {
+    var session = createSession(cfg);
+    for (var i = 0; i < commands.length; i++) {
+      var cmd = commands[i];
+      if (Rules.validateCommandShape(cmd) || !Number.isFinite(cmd.atMs) || cmd.atMs < 0) return null;
+      var res = execute(session, cmd, cmd.atMs);
+      if (!res.ok || res.duplicate) return null;
+      // The next generated ID must be beyond earlier rejected or undone IDs.
+      var sequence = /^c(\d+)-/.exec(cmd.id || '');
+      if (sequence && Number.isSafeInteger(Number(sequence[1]))) session.seq = Math.max(session.seq, Number(sequence[1]));
+    }
+    if (Number.isSafeInteger(invalid) && invalid >= 0) session.invalid = invalid;
+    return session;
   }
 
   // Replay envelope for validation / leaderboards.
@@ -164,6 +180,7 @@
   return {
     ENVELOPE_VERSION: ENVELOPE_VERSION,
     createSession: createSession,
+    restoreSession: restoreSession,
     execute: execute,
     canUndo: canUndo,
     undo: undo,

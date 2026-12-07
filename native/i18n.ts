@@ -104,6 +104,7 @@ export const I18n = {
     if (!cfg) return "";
     if (cfg.kind === "journey") return t("lvl." + cfg.id, null, cfg.name);
     if (cfg.kind === "challenge") return t("ch." + cfg.id, null, cfg.name);
+    if (cfg.kind === "settlement") return t("settle.name." + cfg.id, null, cfg.name);
     if (cfg.kind === "practice") return t("prac." + cfg.id, null, cfg.name);
     if (cfg.kind === "score") return t("score.name", null, cfg.name);
     if (cfg.kind === "daily") return t("daily.name", { date: cfg.date ?? "" });
@@ -114,6 +115,7 @@ export const I18n = {
     if (!cfg || !cfg.intro) return "";
     if (cfg.kind === "journey") return t("intro." + cfg.id, null, cfg.intro);
     if (cfg.kind === "challenge") return t("chi." + cfg.id, null, cfg.intro);
+    if (cfg.kind === "settlement") return t("settle.intro." + cfg.id, null, cfg.intro);
     if (cfg.kind === "score") return t("score.intro", null, cfg.intro);
     if (cfg.kind === "daily") return t("daily.intro", null, cfg.intro);
     return cfg.intro;

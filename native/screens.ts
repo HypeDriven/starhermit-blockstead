@@ -44,11 +44,12 @@ import { Content, Rules, Session, Store, type Block, type State } from "./classi
 import { I18n, t, tx } from "./i18n.ts";
 import * as platform from "./platform.ts";
 import * as render from "./render.ts";
+import { roomName, sameTool, terrainText, toolChoices, toolDetail, toolLabel, type ToolCommand } from "./settlement.ts";
 import {
-  app, back, currentScreen, doHint, doUndo, eraseAll, fmtClock, gather, goalsView, guestLabel, hasSnapshot,
-  keyName, leaveRound, legalCells, lessonProgress, movesText, nextStage, onMirrorCell, pauseRound, play, quitLesson,
+  app, back, blockPoints, currentScreen, doHint, doUndo, eraseAll, fmtClock, gather, gatherYieldText, goalsView, guestLabel, hasSnapshot,
+  keyName, leaveRound, legalCells, lessonProgress, movesText, nextStage, onMirrorCell, pauseRound, play, quitLesson, readyRoomTool,
   restartRound, resumeRound, round, selectBlock, selectMode, selectTheme, settings, setupOption, showScreen, skip,
-  startLesson, startRound, startSetupRound, toggleRemove, utcDate, type ScreenName,
+  selectSettlementTool, settlementSetup, startLesson, startRound, startSetupRound, toggleRemove, utcDate, type ScreenName,
 } from "./main.ts";
 
 // ------------------------------------------------------------------ layout
@@ -122,7 +123,7 @@ function screen(key: string, L: Layout, build: (inner: number) => void, opts: { 
       lastHeight.set(key, r.height / L.sc);
     };
     if (h > avail) ui.scrollArea(`${key}-scroll`, { width: Math.min(L.lw - 8, width + 16), height: avail }, body);
-    else ui.column(`${key}-center`, body, { height: avail, justify: "center", align: "center" });
+    else ui.column(`${key}-center`, body, { width: L.lw - 24, height: avail, justify: "center", align: "center" });
   }, { style: opts.overlay ? "overlay" : "screen", width: L.lw, height: L.lh, align: "center" });
 }
 const backBtn = (id: string): Btn => ({ id, text: t("btn.back"), style: ["btn", "btn-ghost"], act: back });
@@ -159,7 +160,7 @@ function firstLabel(name: ScreenName): string | null {
     case "pause": return t("btn.resume");
     case "results": return null;
     case "settings": case "help": return t("btn.done");
-    case "profile": case "leaderboard": return t("btn.back");
+    case "profile": case "leaderboard": case "settlement": case "settlement-tools": return t("btn.back");
   }
 }
 
@@ -180,6 +181,8 @@ function drawScreensImmediate(): void {
       case "modes": modesScreen(L); break;
       case "setup": setupScreen(L); break;
       case "journey": journeyScreen(L); break;
+      case "settlement": settlementScreen(L); break;
+      case "settlement-tools": settlementToolsScreen(L); break;
       case "learn": learnScreen(L); break;
       case "pause": pauseScreen(L); break;
       case "results": resultsScreen(L); break;
@@ -200,37 +203,60 @@ const hvNow = (): boolean => ui.preferences().highContrast || settings.colorPale
 
 function hud(L: Layout, st: State): void {
   const cfg = st.cfg;
+  const settlement = st.settlement;
   const phone = L.mode === "phone", land = L.mode === "land";
   const lefty = !!settings.leftHanded;
   // --- top status bar
   const barW = phone ? L.lw - 8 : land ? L.lw - 16 : Math.min(L.lw * 0.96, 1000);
   const pauseW = buttonWidth(t("h.pause"), ["btn", "btn-small"]);
-  const name = I18n.cfgName(cfg), timer = fmtClock(round.elapsedMs), score = "★ " + Rules.currentScore(st), moves = movesText(st);
+  const name = I18n.cfgName(cfg), timer = fmtClock(round.elapsedMs), score = t("aria.score") + " " + Rules.currentScore(st), moves = movesText(st);
+  const parText = cfg.par ? `(${t("r.par")} ≤${cfg.par.moves})` : "";
   const leftW = pauseW + 10 + textWidth(name, "hud-mode") + 10 + textWidth(timer, "hud-timer");
-  const rightW = textWidth(score, "hud-stat") + 12 + textWidth(moves, "hud-stat");
+  const parW = parText ? 10 + textWidth(parText, "hud-par") : 0;
+  const rightW = textWidth(score, "hud-stat") + 12 + textWidth(moves, "hud-stat") + parW;
   const innerW = barW - 24;
   const oneRow = leftW + rightW + 14 <= innerW;
   const statsRow = (): void => {
     ui.row("hud-stats", () => {
       ui.style(__l10nStyle("hud-stat")).id("hud-score").label(score);
       ui.style(__l10nStyle("hud-stat")).id("hud-moves").label(moves);
-    }, { spacing: 12, align: "center" });
+      if (parText) ui.style(__l10nStyle("hud-par")).id("hud-par").label(parText);
+    }, { spacing: 10, align: "center" });
   };
-  const nameRow = (): void => {
+  const nameRow = (rowW?: number): void => {
     ui.row("hud-left", () => {
       if (ui.style(__l10nStyle("btn"), __l10nStyle("btn-small")).id("btn-pause").button(t("h.pause"), { tooltip: t("aria.pause") })) { pauseRound(); ui.setFocus(null); }
       para(name, Math.max(60, innerW - pauseW - textWidth(timer, "hud-timer") - 30 - (oneRow ? rightW + 14 : 0)), "hud-mode", "hud-mode-name");
       ui.style(__l10nStyle("hud-timer")).id("hud-timer").label(timer);
-    }, { spacing: 10, align: "center" });
+    }, { ...(rowW != null ? { width: rowW } : {}), spacing: 10, align: "center" });
   };
   const topR = ui.place("hud-top", { anchor: "top-start", x: (L.lw - barW) / 2, y: phone || land ? 4 : 8 }, () => {
-    if (oneRow) ui.row("hud-top-row", () => { nameRow(); ui.spacer(); statsRow(); }, { width: innerW, spacing: 14, align: "center" });
-    else ui.column("hud-top-col", () => { nameRow(); statsRow(); }, { width: innerW, spacing: 6 });
+    if (oneRow) {
+      const leftSlot = Math.max(120, innerW - rightW - 14);
+      ui.row("hud-top-row", () => { nameRow(leftSlot); statsRow(); }, { width: innerW, spacing: 14, align: "center" });
+    } else ui.column("hud-top-col", () => { nameRow(); statsRow(); }, { width: innerW, spacing: 6 });
   }, { style: "hud", width: barW });
   const topH = (phone || land ? 4 : 8) + topR.height / L.sc;
 
   // --- goals
-  const goals = goalsView(st);
+  const rawGoals = goalsView(st);
+  const goals = round.lesson && round.lesson.goal.event !== "win"
+    ? [{
+        label: I18n.lessonView(round.lesson).title,
+        have: Math.min(round.lessonEvents[round.lesson.goal.event] ?? 0, round.lesson.goal.count),
+        need: round.lesson.goal.count,
+        done: (round.lessonEvents[round.lesson.goal.event] ?? 0) >= round.lesson.goal.count,
+      }]
+    : rawGoals;
+  const waterStatus = settlement && cfg.settlement?.dryAfter != null
+    ? settlement.dry
+      ? t("settle.waterDry", { n: settlement.storedWater }, `Spring dry · Stored water: ${settlement.storedWater}`)
+      : t("settle.waterStatus", { n: settlement.storedWater, turn: cfg.settlement.dryAfter },
+          `Stored water: ${settlement.storedWater} · Drought after move ${cfg.settlement.dryAfter}`)
+    : "";
+  const selectedToolLabel = round.settlementTool ? toolLabel(round.settlementTool) : "";
+  const toolStatus = selectedToolLabel ? t("settle.currentTool", { tool: selectedToolLabel }, `Tool: ${selectedToolLabel}`) : "";
+  const fieldStatus = [toolStatus, waterStatus].filter(Boolean).join(" · ");
   const goalText = (g: (typeof goals)[number]): string => (g.done ? "✓ " : "○ ") + g.label + " — " + g.have + "/" + g.need;
   let goalsRect = { x: 0, y: topH, w: 0, h: 0 };
   if (phone) {
@@ -249,6 +275,7 @@ function hud(L: Layout, st: State): void {
       ui.column("goals-rows", () => rows.forEach((row, ri) => ui.row(`goals-r${ri}`, () => {
         for (const text of row) { const g = goals[k]!; para(text, w - 20, g.done ? "goal-done" : "goal-item", `goal-${k++}`); }
       }, { spacing: 4 })), { spacing: 4, width: w - 20 });
+      para(fieldStatus, w - 20, "mini", "hud-settlement-status");
     }, { style: "hud", width: w });
     goalsRect = { x: 8, y, w, h: r.height / L.sc };
   } else {
@@ -261,8 +288,9 @@ function hud(L: Layout, st: State): void {
     const r = ui.place("hud-goals", { anchor: "top-start", x, y }, () => {
       const body = (): void => {
         const rr = ui.column("goals-body", () => {
-          ui.style(__l10nStyle("hud-h")).label(t("goals.title"));
+          ui.style(__l10nStyle("hud-h")).label(round.lesson ? t("goals.title") : `${t("goals.title")} (+150)`);
           goals.forEach((g, i) => para(goalText(g), w - 24 - 18, g.done ? "goal-done" : "goal-item", `goal-${i}`));
+          para(fieldStatus, w - 42, "mini", "hud-settlement-status");
         }, { spacing: 6, width: w - 24 });
         lastHeight.set("goals", rr.height / L.sc);
       };
@@ -276,46 +304,120 @@ function hud(L: Layout, st: State): void {
   const removeAllowed = cfg.mechanics.remove !== false;
   const canUndo = !!round.session && Session.canUndo(round.session);
   const canHint = cfg.mechanics.hint !== false && !st.terminal;
+  const desktopKeys = !phone && !land;
+  const anyLegalBlock = cfg.blocks.some((b) => (st.inv[b] ?? 0) > 0 && Rules.legalTargets(st, b).length > 0);
+  const needSelected = !!round.selectedBlock && cfg.goals.some((g, i) => !st.goalsDone[i] && g.kind === "count" && g.type === round.selectedBlock);
+  const gatherCta = Rules.checkGather(st) === null && (
+    round.hintGather ||
+    round.lesson?.goal.event === "gather" ||
+    (!settlement && !round.removeMode && (!anyLegalBlock || (needSelected && (st.inv[round.selectedBlock!] ?? 0) === 0)))
+  );
   const hv = hvNow();
-  const tool = (id: string, text: string, act: () => void, opts: { disabled?: boolean; selected?: boolean; width?: number } = {}): void => {
+  const tool = (id: string, text: string, act: () => void, opts: { disabled?: boolean; selected?: boolean; width?: number; hotkey?: string; cta?: boolean; tooltip?: string; sub?: string } = {}): void => {
     const o: ui.ButtonOptions = { disabled: !!opts.disabled };
     if (opts.selected != null) o.selected = opts.selected;
+    if (opts.tooltip) o.tooltip = opts.tooltip;
+    if (opts.sub) {
+      o.content = () => {
+        ui.column(`${id}-face`, () => {
+          ui.label(text);
+          ui.style(__l10nStyle("hotkey")).label(opts.sub!);
+        }, { spacing: 1, align: "center", justify: "center" });
+      };
+    } else if (desktopKeys && opts.hotkey) {
+      o.content = () => {
+        ui.row(`${id}-face`, () => {
+          ui.label(text);
+          ui.style(__l10nStyle("hotkey")).label(opts.hotkey!);
+        }, { spacing: 5, align: "center", justify: "center" });
+      };
+    }
     const s: ui.Style = opts.width != null ? { width: opts.width } : {};
-    if (ui.style(__l10nStyle("btn"), __l10nStyle("btn-tool"), __l10nStyle(s)).id(id).button(text, o)) { act(); ui.setFocus(null); }
+    const cls = settlement ? "btn-small" : "btn-tool";
+    const styles = opts.cta ? ["btn", cls, "btn-gather-cta"] : ["btn", cls];
+    if (ui.style(...__l10nStyle(styles), __l10nStyle(settlement ? { ...s, minHeight: 44 } : s)).id(id).button(text, o)) { act(); ui.setFocus(null); }
   };
-  const blockBtn = (b: Block, width?: number): void => {
+  const blockBtn = (b: Block, idx: number, width?: number): void => {
     const label = I18n.blockLabel(b) + " ×" + (st.inv[b] ?? 0);
-    const s: ui.Style = width != null ? { width } : {};
-    const clicked = ui.style(__l10nStyle("btn"), __l10nStyle("btn-tool"), __l10nStyle(s)).id(`palette-${b}`).button(t("palette.aria", { label: I18n.blockLabel(b), n: st.inv[b] ?? 0 }), {
-      selected: round.selectedBlock === b && !round.removeMode,
+    const pts = blockPoints(b);
+    const s: ui.Style = { ...(width != null ? { width } : {}), ...(settlement ? { minHeight: 48 } : {}) };
+    const hk = desktopKeys ? keyName(`block${idx + 1}`) : "";
+    const clicked = ui.style(__l10nStyle("btn"), __l10nStyle(settlement ? "btn-small" : "btn-tool"), __l10nStyle(s)).id(`palette-${b}`).button(t("palette.aria", { label: I18n.blockLabel(b), n: st.inv[b] ?? 0 }), {
+      selected: round.selectedBlock === b && !round.removeMode && !round.settlementTool,
+      ...(pts ? { tooltip: `${I18n.blockLabel(b)} · +${pts}` } : {}),
       content: () => {
         ui.column(`palette-${b}-face`, () => {
-          ui.column(`palette-${b}-sw`, () => undefined, { style: swatchClass(b, hv), width: 18, height: 18 });
+          ui.row(`palette-${b}-top`, () => {
+            ui.column(`palette-${b}-sw`, () => undefined, { style: swatchClass(b, hv), width: settlement ? 12 : 16, height: settlement ? 12 : 16 });
+            if (hk) ui.style(__l10nStyle("hotkey")).label(hk);
+          }, { spacing: 4, align: "center", justify: "center" });
           ui.style(__l10nStyle("stock")).label(label);
-        }, { align: "center", spacing: 3 });
+        }, { align: "center", justify: "center", spacing: 2 });
       },
     });
     if (clicked) { selectBlock(b); ui.setFocus(null); }
   };
-  const blockW = (b: Block): number => Math.max(52, textWidth(I18n.blockLabel(b) + " ×" + (st.inv[b] ?? 0), "stock") + 22);
-  const toolW = (text: string): number => buttonWidth(text, ["btn", "btn-tool"]);
+  const blockW = (b: Block): number => Math.max(phone ? 52 : 58, textWidth(I18n.blockLabel(b) + " ×" + (st.inv[b] ?? 0), "stock") + (phone ? 14 : 26));
+  const toolW = (text: string, hk?: string): number => buttonWidth(text, ["btn", settlement ? "btn-small" : "btn-tool"]) + (desktopKeys && hk ? textWidth(hk, "hotkey") + 8 : 0);
   const paletteItems: { w: number; draw: (w?: number) => void }[] = [
-    ...cfg.blocks.map((b) => ({ w: blockW(b), draw: (w?: number) => blockBtn(b, w) })),
-    { w: toolW(t("btn.gather")), draw: (w?: number) => tool("btn-gather", t("btn.gather"), gather, w != null ? { width: w } : {}) },
-    { w: toolW(t("btn.remove")), draw: (w?: number) => tool("btn-remove", t("btn.remove"), toggleRemove, { disabled: !removeAllowed, selected: round.removeMode, ...(w != null ? { width: w } : {}) }) },
+    ...cfg.blocks.map((b, i) => ({ w: blockW(b), draw: (w?: number) => blockBtn(b, i, w) })),
   ];
+  const toolsLabel = t("settle.tools", null, "Tools");
+  const openTools = (): void => showScreen("settlement-tools");
+  const hkGather = keyName("gather"), hkRemove = keyName("remove"), hkUndo = keyName("undo"),
+    hkHint = keyName("hint"), hkSkip = keyName("skip"), hkFit = keyName("camera"), hkTop = keyName("topdown");
+  const gatherTip = gatherYieldText(st);
+  const gatherItem = { w: toolW(t("btn.gather"), hkGather), draw: (w?: number) => tool("btn-gather", t("btn.gather"), gather, { ...(w != null ? { width: w } : {}), hotkey: hkGather, cta: gatherCta, tooltip: gatherTip }) };
+  const removeItem = { w: toolW(t("btn.remove"), hkRemove), draw: (w?: number) => tool("btn-remove", t("btn.remove"), toggleRemove, { disabled: !removeAllowed, selected: round.removeMode, ...(w != null ? { width: w } : {}), hotkey: hkRemove, tooltip: `${t("aria.remove")} · −2` }) };
+  if (settlement) {
+    const choices = toolChoices(cfg);
+    if (!phone && choices.length <= 4) {
+      const inlineTools = choices.map((cmd) => {
+        const lbl = toolLabel(cmd);
+        const tid = `inline-tool-${cmd.type}-${cmd.option ?? cmd.block ?? "tile"}`;
+        return {
+          w: toolW(lbl),
+          draw: (w?: number) => tool(tid, lbl, () => selectSettlementTool(cmd), {
+            selected: sameTool(round.settlementTool, cmd), tooltip: toolDetail(cmd), ...(w != null ? { width: w } : {}),
+          }),
+        };
+      });
+      paletteItems.unshift(
+        { w: toolW(toolsLabel), draw: (w) => tool("btn-settlement-tools", toolsLabel, openTools, { ...(w != null ? { width: w } : {}) }) },
+        ...inlineTools,
+      );
+    } else {
+      paletteItems.unshift({ w: toolW(toolsLabel), draw: (w) => tool("btn-settlement-tools", toolsLabel, openTools, {
+        selected: !!round.settlementTool, ...(selectedToolLabel && !phone ? { sub: selectedToolLabel } : {}), ...(w != null ? { width: w } : {}),
+      }) });
+    }
+  } else paletteItems.push(gatherItem, removeItem);
   const actionItems: { w: number; draw: (w?: number) => void }[] = [
-    { w: toolW(t("btn.undo")), draw: (w) => tool("btn-undo", t("btn.undo"), doUndo, { disabled: !canUndo, ...(w != null ? { width: w } : {}) }) },
-    { w: toolW(t("btn.hint")), draw: (w) => tool("btn-hint", t("btn.hint"), doHint, { disabled: !canHint, ...(w != null ? { width: w } : {}) }) },
-    { w: toolW(t("btn.skip")), draw: (w) => tool("btn-skip", t("btn.skip"), skip, w != null ? { width: w } : {}) },
-    { w: toolW(t("btn.fit")), draw: (w) => tool("btn-camera", t("btn.fit"), () => render.resetCamera(), w != null ? { width: w } : {}) },
-    { w: toolW(t("btn.top")), draw: (w) => tool("btn-topdown", t("btn.top"), () => render.topDownCamera(), w != null ? { width: w } : {}) },
+    { w: toolW(t("btn.undo"), hkUndo), draw: (w) => tool("btn-undo", t("btn.undo"), doUndo, { disabled: !canUndo, ...(w != null ? { width: w } : {}), hotkey: hkUndo, tooltip: t("aria.undo") }) },
+    { w: toolW(t("btn.hint"), hkHint), draw: (w) => tool("btn-hint", t("btn.hint"), doHint, { disabled: !canHint, ...(w != null ? { width: w } : {}), hotkey: hkHint, tooltip: t("aria.hint") }) },
+    { w: toolW(t("btn.top"), hkTop), draw: (w) => tool("btn-topdown", t("btn.top"), () => render.topDownCamera(), { ...(w != null ? { width: w } : {}), hotkey: hkTop, tooltip: t("aria.top") }) },
   ];
-  /** A tray of items in rows wrapping at `max` (all one width on phones). */
+  const fitItem = { w: toolW(t("btn.fit"), hkFit), draw: (w?: number) => tool("btn-camera", t("btn.fit"), () => render.resetCamera(), { ...(w != null ? { width: w } : {}), hotkey: hkFit, tooltip: t("aria.camera") }) };
+  if (settlement) {
+    if (Rules.checkGather(st) === null) actionItems.unshift(gatherItem);
+    if (removeAllowed) actionItems.unshift(removeItem);
+    if (!phone) actionItems.push(fitItem);
+    const roomTool = readyRoomTool();
+    if (roomTool) {
+      const label = t("settle.markQuick", null, "Mark room");
+      actionItems.push({ w: toolW(label), draw: (w) => tool("btn-quick-mark-room", label, () => selectSettlementTool(roomTool), w != null ? { width: w } : {}) });
+    }
+  } else if (phone) {
+    actionItems.splice(2, 0, fitItem);
+  } else {
+    actionItems.splice(2, 0,
+      { w: toolW(t("btn.skip"), hkSkip), draw: (w) => tool("btn-skip", t("btn.skip"), skip, { ...(w != null ? { width: w } : {}), hotkey: hkSkip, tooltip: t("aria.skip") }) }, fitItem);
+  }
+  /** A tray of items in rows wrapping at `max` (all one width on phones, never leaving a 1-item orphan row). */
   const trayRows = (items: typeof paletteItems, max: number, even: boolean): { rows: (typeof paletteItems)[]; w: number | undefined } => {
     if (even) {
       const per = Math.max(1, Math.min(items.length, Math.floor((max + 6) / (Math.max(...items.map((i) => i.w)) + 6)) || 1));
-      const cols = Math.min(items.length, Math.max(per, Math.ceil(items.length / 2)));
+      const cols = !settlement && items.length <= 4 ? items.length : Math.min(items.length, Math.max(per, Math.ceil(items.length / 2)));
       const w = Math.floor((max - 6 * (cols - 1)) / cols);
       const rows: (typeof paletteItems)[] = [];
       for (let i = 0; i < items.length; i += cols) rows.push(items.slice(i, i + cols));
@@ -395,6 +497,15 @@ function hud(L: Layout, st: State): void {
     }, { width: w, align: "center" });
     lastHeight.set("hud-message", r.height / L.sc);
   }
+  if (round.hoverPreview && !settings.boardMirror) {
+    const pw = Math.min(L.lw - 24, Math.max(120, textWidth(round.hoverPreview, "score-preview") + 32));
+    const py = desktopKeys
+      ? below + (app.message ? (lastHeight.get("hud-message") ?? 40) + 14 : 10)
+      : Math.max(topH + 6, palR.y - 42 - (app.message && (phone || land) ? (lastHeight.get("hud-message") ?? 40) + 8 : 0));
+    ui.place("hud-preview", { anchor: "top-start", x: (L.lw - pw) / 2, y: py }, () => {
+      para(round.hoverPreview!, pw - 16, "score-preview", "hud-preview-text", true);
+    }, { width: pw, align: "center" });
+  }
   if (app.caption) {
     const w = Math.min(L.lw * 0.9, 420);
     ui.place("caption", { anchor: "top-start", x: (L.lw - w) / 2, y: Math.max(topH, bottomH - 40 - (app.toast ? toastH + 8 : 0) - (app.message && (phone || land) ? (lastHeight.get("hud-message") ?? 40) + 8 : 0)) }, () => {
@@ -431,9 +542,12 @@ function boardMirror(L: Layout, st: State): void {
       for (let y = 0; y < st.cfg.plot.rows; y++) for (let x = 0; x < cols; x++) {
         const stack = st.grid[y]![x]!;
         const top = stack.length ? stack[stack.length - 1]! : null;
+        const tile = st.settlement?.tiles[y]?.[x];
+        const surface = tile ? terrainText(tile) : [];
+        const contents = [...stack.map((b) => I18n.blockLabel(b)), ...surface];
         const key = x + "," + y;
-        const name = t("mirror.cell", { x: x + 1, y: y + 1, contents: stack.length ? stack.map((b) => I18n.blockLabel(b)).join(", ") : t("mirror.empty") }) + (legal.has(key) ? t("mirror.legal") : "");
-        const face = top ? I18n.blockLabel(top).slice(0, 3) + (stack.length > 1 ? " " + stack.length : "") : "·";
+        const name = t("mirror.cell", { x: x + 1, y: y + 1, contents: contents.join(", ") || t("mirror.empty") }) + (legal.has(key) ? t("mirror.legal") : "");
+        const face = top ? I18n.blockLabel(top).slice(0, 3) + (stack.length > 1 ? " " + stack.length : "") : surface[0]?.slice(0, 3) ?? "·";
         if (ui.style(__l10nStyle(legal.has(key) ? "mirror-legal" : "mirror-cell"), __l10nStyle({ width: cell })).id(`mirror-${x}-${y}`).button(name, {
           content: () => { ui.label(face); },
         })) onMirrorCell(x, y);
@@ -472,14 +586,26 @@ function titleScreen(L: Layout): void {
       mini("btn-daily", t("btn.daily"), dailyLine(), () => selectMode("daily")),
       mini("btn-journey", t("btn.journey"), Object.keys(platform.progress.journeyStars).length + "/" + Content.JOURNEY.length, () => showScreen("journey")),
       mini("btn-profile", t("btn.profile"), "", () => showScreen("profile")),
+      mini("btn-settlement", t("mode.settlement", null, "Settlement"), "", () => showScreen("settlement")),
     ];
     // The daily and Journey buttons carry a small second line (countdown, stages done).
-    ui.row("title-secondary", () => {
-      for (const b of second) {
-        const opts: ui.ButtonOptions = b.sub ? { content: () => { ui.label(b.text); ui.style(__l10nStyle("mini")).label(b.sub); } } : {};
-        if (ui.style(__l10nStyle("btn")).id(b.id).button(b.text, opts)) b.act();
-      }
-    }, { wrap: true, width: w, gap: 10, justify: "center", align: "center" });
+    // On portrait phones, lay the 4 secondary buttons out in a clean 2×2 grid so Settlement is never an orphan.
+    if (L.mode === "phone") {
+      const colW = Math.floor((w - 10) / 2);
+      ui.grid("title-secondary", () => {
+        for (const b of second) {
+          const opts: ui.ButtonOptions = b.sub ? { content: () => { ui.label(b.text); ui.style(__l10nStyle("mini")).label(b.sub); } } : {};
+          if (ui.style(__l10nStyle("btn"), __l10nStyle({ width: colW })).id(b.id).button(b.text, opts)) b.act();
+        }
+      }, { columns: 2, gap: 10, width: w });
+    } else {
+      ui.row("title-secondary", () => {
+        for (const b of second) {
+          const opts: ui.ButtonOptions = b.sub ? { content: () => { ui.label(b.text); ui.style(__l10nStyle("mini")).label(b.sub); } } : {};
+          if (ui.style(__l10nStyle("btn")).id(b.id).button(b.text, opts)) b.act();
+        }
+      }, { wrap: true, width: w, gap: 10, justify: "center", align: "center" });
+    }
     flow("title-tertiary", [
       { id: "btn-help", text: t("btn.howto"), style: ["btn", "btn-ghost"], act: () => showScreen("help") },
       { id: "btn-settings", text: t("btn.settings"), style: ["btn", "btn-ghost"], act: () => showScreen("settings") },
@@ -523,8 +649,72 @@ function modesScreen(L: Layout): void {
     for (const id of ["learn", "journey", "daily", "practice", "challenge", "score"]) {
       card(`mode-${id}`, t("mode." + id), t("mode." + id + ".d"), t("mode." + id + ".m", { n: stages }), w, () => selectMode(id));
     }
+    card("mode-settlement", t("mode.settlement", null, "Settlement"),
+      t("mode.settlement.d", null, "Route water, work a quarry, and build for your neighbors."), "", w, () => selectMode("settlement"));
     button(backBtn("btn-modes-back"));
   }, { spacing: 8 });
+}
+
+function settlementScreen(L: Layout): void {
+  screen("settlement", L, (w) => {
+    heading(t("mode.settlement", null, "Settlement"), "h2", w);
+    button(backBtn("btn-settlement-back"));
+    for (const cfg of Content.SETTLEMENT) {
+      const cleared = (platform.progress.challengeBest[cfg.id] ?? 0) > 0;
+      card(`pick-${cfg.id}`, I18n.cfgName(cfg), I18n.cfgIntro(cfg),
+        cleared ? t("settle.cleared", null, "Cleared") : "", w, () => settlementSetup(cfg));
+    }
+  }, { spacing: 8 });
+}
+
+function settlementToolsScreen(L: Layout): void {
+  const cfg = round.state?.cfg;
+  if (!cfg?.settlement) return;
+  const commands = toolChoices(cfg);
+  screen("settlement-tools", L, (w) => {
+    heading(t("settle.tools", null, "Tools"), "h2", w);
+    button(backBtn("btn-settlement-tools-back"));
+    if (L.mode === "phone" && commands.length >= 6) {
+      const gap = 8;
+      const cell = (w - gap) / 2;
+      ui.grid("settlement-tool-grid", () => {
+        commands.forEach((cmd) => settlementToolCard(cmd, cell));
+      }, { columns: 2, gap, width: w });
+    } else {
+      commands.forEach((cmd) => settlementToolCard(cmd, w));
+    }
+  }, { width: 500, overlay: true, spacing: 8 });
+}
+
+function settlementToolCard(cmd: ToolCommand, width: number): void {
+  const label = toolLabel(cmd);
+  const id = `tool-${cmd.type}-${cmd.option ?? cmd.block ?? "tile"}`;
+  const inner = width - 34;
+  const recipe = cmd.option ? Rules.BLUEPRINTS[cmd.option] : null;
+  if (ui.style(__l10nStyle("card"), __l10nStyle({ width })).id(id).button(label, {
+    selected: sameTool(round.settlementTool, cmd),
+    content: () => {
+      ui.column(`${id}-face`, () => {
+        para(label, inner, "card-title");
+        para(toolDetail(cmd), inner, "card-desc");
+        if (recipe) {
+          ui.row(`${id}-shape`, () => recipe.cells.forEach((cell) => {
+            const i = cell.x + "-" + cell.y;
+            ui.column(`${id}-column-${i}`, () => [...cell.blocks].reverse().forEach((block, h) => {
+              ui.column(`${id}-block-${i}-${h}`, () => undefined, { style: swatchClass(block, hvNow()), width: 22, height: 10 });
+            }), { spacing: 2 });
+          }), { spacing: 4, align: "end" });
+          if (cmd.type === "stamp") {
+            const cost = Object.entries(recipe.cost).map(([block, n]) => I18n.blockLabel(block) + " ×" + n).join(" · ");
+            para(cost, inner, "mini");
+          } else if (cmd.option) {
+            const name = roomName(cmd.option);
+            para(t("settle.roomShape", { room: name }, `${name} pattern from left to right`), inner, "mini");
+          }
+        }
+      }, { spacing: 4, width: inner });
+    },
+  })) selectSettlementTool(cmd);
 }
 
 function setupScreen(L: Layout): void {
@@ -552,7 +742,11 @@ function journeyScreen(L: Layout): void {
   const p = platform.progress;
   const levels = Content.JOURNEY;
   screen("journey", L, (w) => {
-    heading(t("journey.title"), "h2", w);
+    const backW = buttonWidth(t("btn.back"), ["btn", "btn-ghost"]);
+    ui.row("journey-head", () => {
+      ui.column("journey-title-slot", () => heading(t("journey.title"), "h2", Math.max(100, w - backW - 12)), { width: Math.max(100, w - backW - 12) });
+      button(backBtn("btn-journey-back"));
+    }, { width: w, align: "center", spacing: 12 });
     para(t("journey.stars", { n: levels.reduce((n, l) => n + (p.journeyStars[l.id] ?? 0), 0), max: levels.length * 3 }), w, "mini", "journey-stars");
     const cols = Math.max(2, Math.floor((w + 10) / (150 + 10)));
     const cell = (w - 10 * (cols - 1)) / cols;
@@ -575,7 +769,6 @@ function journeyScreen(L: Layout): void {
         if (clicked) startRound(l, "journey", i);
       });
     }, { columns: cols, gap: 10, width: w });
-    button(backBtn("btn-journey-back"));
   }, { width: 900 });
 }
 
@@ -700,7 +893,11 @@ function profileScreen(L: Layout): void {
   const stars = Object.values(p.journeyStars).reduce((a, b) => a + b, 0);
   const name = platform.displayName() ?? guestLabel();
   screen("profile", L, (w) => {
-    heading(t("profile.title"), "h2", w);
+    const backW = buttonWidth(t("btn.back"), ["btn", "btn-ghost"]);
+    ui.row("profile-head", () => {
+      ui.column("profile-title-slot", () => heading(t("profile.title"), "h2", Math.max(100, w - backW - 12)), { width: Math.max(100, w - backW - 12) });
+      button(backBtn("btn-profile-back"));
+    }, { width: w, align: "center", spacing: 12 });
     heading(name, "h3", w);
     para(platform.signedIn() ? t("prof.signedIn", { name }) : t("prof.guest"), w, "mini", "profile-sub");
     const stats = [
@@ -733,7 +930,6 @@ function profileScreen(L: Layout): void {
     } else {
       button({ id: "btn-erase", text: t("prof.erase"), style: ["btn", "btn-danger"], act: () => { app.confirmErase = true; ui.setFocus(t("prof.no")); } });
     }
-    button(backBtn("btn-profile-back"));
   }, { width: 900 });
 }
 
@@ -743,7 +939,11 @@ function leaderboardScreen(L: Layout): void {
   if (!boards.some((b) => b.id === app.lbActive)) app.lbActive = "global";
   const entries = Store.sortEntries(Store.loadBoards().entries.filter((e) => e.board === app.lbActive));
   screen("leaderboard", L, (w) => {
-    heading(t("lb.title"), "h2", w);
+    const backW = buttonWidth(t("btn.back"), ["btn", "btn-ghost"]);
+    ui.row("lb-head", () => {
+      ui.column("lb-title-slot", () => heading(t("lb.title"), "h2", Math.max(100, w - backW - 12)), { width: Math.max(100, w - backW - 12) });
+      button(backBtn("btn-lb-back"));
+    }, { width: w, align: "center", spacing: 12 });
     flow("lb-tabs", boards.map((b) => ({ id: `lb-${b.id}`, text: b.label, selected: b.id === app.lbActive, act: () => { app.lbActive = b.id; } })), w);
     para(t("lb.note"), w, "mini", "lb-note");
     if (!entries.length) { para(t("lb.empty"), w, "text", "lb-empty"); }
@@ -761,7 +961,6 @@ function leaderboardScreen(L: Layout): void {
         });
       }, { columns: ["auto", { fr: 1 }, "auto", "auto", "auto"], gap: 0, width: w, rowStyle: "lb-row" });
     }
-    button(backBtn("btn-lb-back"));
   }, { width: 900 });
 }
 

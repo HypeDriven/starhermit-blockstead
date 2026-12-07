@@ -1,0 +1,57 @@
+# viewport 390x844
+# Stamp the authored shapes, then use the contextual Mark room shortcut.
+until 300 Blockstead
+frames 40
+touch =Settlement
+until 120 Workshop Row
+touch =Workshop Row
+until 120 =Start
+save workshop-briefing
+touch =Start
+until 120 Mark Hut
+frames 40
+touch =Top
+frames 55
+touch =Tools
+until 120 =Stamp Storehouse
+save workshop-blueprints
+touch =Stamp Hut
+frames 20
+touch 181 348
+until 120 Moves 1
+expect Timber ×1
+until 90 =Mark room
+touch =Mark room
+until 90 Tool: Mark Hut
+frames 20
+touch 181 348
+until 120 Moves 2
+expect Mark Hut — 1/1
+save workshop-hut
+touch =Tools
+touch =Stamp Storehouse
+frames 20
+touch 216 414
+until 120 Moves 3
+expect Stone ×3
+until 90 =Mark room
+touch =Mark room
+until 90 Tool: Mark Storehouse
+frames 20
+touch 216 414
+until 120 Moves 4
+expect Mark Storehouse — 1/1
+touch =Tools
+touch =Stamp Stair
+frames 20
+touch 118 427
+until 120 Moves 5
+expect Stone ×0
+until 90 =Mark room
+touch =Mark room
+until 90 Tool: Mark Stair
+frames 20
+touch 118 427
+until 120 Settlement complete!
+expect Workshop Row — every goal met in 6 moves.
+save workshop-clear

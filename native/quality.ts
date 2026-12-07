@@ -6,8 +6,8 @@
 // the level's quality tier, with the rain drops and pollen motes scaled
 // within the tier by the level's particle budget against the tier's anchor
 // level (quantum, molecular, terrestrial, galactic), at most twice. The
-// runtime owns what the old Graphics panel did besides: Auto and the level
-// choice, render scale and the pixel-ratio cap, adaptive resolution and the
+// runtime owns what the old Graphics panel did besides: Auto and Custom,
+// render scale and the pixel-ratio cap, adaptive resolution and the
 // frame-rate limit and readout. The frosted-glass HUD (High and Ultra's CSS
 // backdrop blur) is not ported: the panels keep their opaque backing on
 // every level.
